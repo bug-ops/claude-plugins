@@ -45,9 +45,28 @@
 The lints, `clippy.toml`, and `.cargo/config.toml` baseline live in [init.md](init.md#lint-baseline). Coding rules that follow from it:
 
 - **Markers are lints**: `undocumented_unsafe_blocks` enforces `// SAFETY:`; the `reason` of `#[expect(clippy::unwrap_used, reason = "...")]` is the "cannot panic" comment, and the compiler checks it. Reviews judge the reason's quality, not its presence.
-- **Exceptions**: `#[expect(lint, reason = "...")]`, never `#[allow]`.
+- **Suppression**: `#[allow]` and `#![allow]` are forbidden in every position: item, module, crate root, and inside `cfg_attr`. A lint is suppressed only with `#[expect(lint, reason = "...")]` (or `#![expect(lint, reason = "...")]`), and `reason` is mandatory. Put it on the narrowest item that triggers the lint, and delete it when `unfulfilled_lint_expectations` reports that the lint no longer fires. An `#[allow]` you meet in code you change is converted, never copied.
+- **What the lints catch**: `allow_attributes` flags outer `#[allow]` only; `allow_attributes_without_reason` flags `allow` and `expect` without `reason` in both forms. An inner `#![allow(lint, reason = "...")]` passes both, so it is found by search: `rg -n '#!?\[(cfg_attr\(.*, *)?allow\b' --type rust`.
 - **`clippy.toml` lookup**: clippy uses the nearest `clippy.toml` with no inheritance. An entry in a crate-level file does not apply to sibling crates, and root settings do not reach a crate that has its own file.
 - **API bans**: when a bug class is "called API X where Y was required" (wrong constructor, char vs byte index, path-based `std::fs`, blocking call in async), the first-choice structural fix is a `disallowed-methods` / `disallowed-types` entry in `clippy.toml` with `reason = "<why> (#issue); use <replacement>"`, plus the replacement API if it does not exist yet. On a `disallowed_methods` error, follow the reason; the only exception form is `#[expect(clippy::disallowed_methods, reason = "<why this call site differs>")]`.
+
+## Post-Quantum Cryptography
+
+Rust forms of the post-quantum rule in `stack/SKILL.md`. Versions are those of December 2026; check the current ones before you rely on them.
+
+- **TLS**: `rustls` >= 0.23.48 with the `aws-lc-rs` (default) or `rustls-graviola` provider. With `default-features = false`, enable `prefer-post-quantum` explicitly.
+- **`ring`**: no post-quantum support. Never add it; replace existing use, transitive included. Crates that enable it by default: `quinn`/`quinn-proto` (use `rustls-aws-lc-rs`), `rcgen` (use `aws_lc_rs`), `ureq` before 3.6.0 (3.6.0 defaults to `aws-lc-rs`).
+- **`reqwest`**: >= 0.13 with the `rustls` feature (its default TLS backend).
+- **`openssl` / `native-tls`**: OpenSSL 3.5+ (`openssl-sys` >= 0.9.110). `native-tls` has no post-quantum support on macOS; do not use it there.
+- **Primitives outside TLS**: `aws-lc-rs`, or the RustCrypto `ml-kem`, `ml-dsa`, and `slh-dsa` crates.
+
+```bash
+cargo tree -i ring --workspace --all-features --target all   # pass: "did not match any packages"
+cargo tree --workspace --all-features --target all --prefix none -f "{p} {f}" | sort -u \
+  | grep -E '^(rustls|openssl-sys|native-tls|reqwest|quinn|quinn-proto|ureq|rcgen) '   # versions and enabled features
+```
+
+In the second listing, a `rustls` line without `prefer-post-quantum` or with `ring`, `openssl-sys` below 0.9.110, and `native-tls` in a macOS build are gaps to investigate. A statically linked OpenSSL is checked in the binary: `strings <binary> | grep 'OpenSSL 3\.'`. The dependency gate is the `ring` ban in `deny.toml` ([security.md](security.md#post-quantum-cryptography)).
 
 ## Knowledge Skills
 

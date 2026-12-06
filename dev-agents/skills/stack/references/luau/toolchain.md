@@ -59,6 +59,19 @@ Prefer the project's scripts (`justfile`, `Makefile`, `scripts/*.luau` run with 
 - Lint suppressions name the rule and the reason: `-- selene: allow(<rule>) -- <reason>` on the narrowest scope; never file-wide.
 - Formatter exclusions: `-- stylua: ignore` on the single statement, with a reason.
 
+## Post-Quantum Cryptography
+
+Luau and Lua forms of the post-quantum rule in `stack/SKILL.md`. Versions are those of December 2026; check the current ones before you rely on them.
+
+- **Roblox mode**: the engine owns transport security (`HttpService`, replication, DataStores) and exposes no cryptographic settings, so experience code cannot choose algorithms. In scope are the services the project runs itself (a webhook proxy, an Open Cloud client, a backend), each under its own profile, and the endpoints the experience calls: prove them with the handshake checks in `stack/SKILL.md`. A public-key scheme written in Luau is a `PQC gap` by itself.
+- **Standalone Luau**: the Lune build fixes the TLS stack of `@lune/net`; check the release notes of the pinned Lune version and prove it with the same handshake checks.
+- **Lua mode**: support follows the OpenSSL the runtime links, 3.5 or newer. `lua-resty-openssl` >= 1.9.0 exposes ML-KEM, ML-DSA, and SLH-DSA key operations. `luaossl` and `luasec` have no post-quantum key API; their TLS groups come from the linked OpenSSL, and an explicit list (`setGroups`, `curveslist`) without `X25519MLKEM768` turns the hybrid off.
+
+```bash
+openresty -V 2>&1 | grep -o 'OpenSSL [0-9.]*'      # OpenSSL the runtime was built with; the openssl CLI on PATH may differ
+rg -n "setGroups|curveslist|pkey\.new|RSA|ECDSA|Ed25519|X25519" --glob '*.lua' --glob '*.luau'
+```
+
 ## Knowledge Skills
 
 None. Verify newer Luau features against the Luau release notes and the Roblox engine release notes; verify engine APIs against the Creator Hub reference.

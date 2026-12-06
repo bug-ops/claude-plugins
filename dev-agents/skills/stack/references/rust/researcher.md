@@ -17,6 +17,8 @@ cargo tree --invert <crate>             # who pulls a crate in
 
 Workspaces declare versions once in `[workspace.dependencies]`: one bump touches every member — say so in the issue.
 
+Post-quantum readiness: the two `cargo tree` commands in [toolchain.md](toolchain.md#post-quantum-cryptography) list the cryptographic crates with their versions and enabled features.
+
 ## Sources
 
 | Need | Source |
@@ -26,6 +28,7 @@ Workspaces declare versions once in `[workspace.dependencies]`: one bump touches
 | Discovery by category, alternatives | lib.rs, crates.io categories and keywords |
 | Advisories | RustSec Advisory Database (rustsec.org), GitHub Advisory Database (Rust ecosystem), NVD |
 | Language and toolchain evolution | Rust release notes and the Rust blog, `rust-modern-apis` skill for APIs already summarized |
+| Post-quantum support of a crate | Its changelog and feature list on docs.rs for the locked version, its upstream tracking issue, the Rust Foundation post-quantum overview (rustfoundation.org) |
 
 ## Package Health Signals
 
@@ -41,6 +44,8 @@ Workspaces declare versions once in `[workspace.dependencies]`: one bump touches
 |---------|----------|
 | RUSTSEC vulnerability advisory for a locked version | Immediate (P0/P1) |
 | `unsound` advisory affecting code paths the project uses | Immediate (P1) |
+| `ring` in the tree, `rustls` below 0.23.48 or without `prefer-post-quantum`, TLS through `native-tls` on macOS | `pqc` issue (P1) |
+| Signature, certificate, or token crate with classical algorithms only | `pqc` issue (P2) |
 | Yanked version in `Cargo.lock` | Next PR (P2) |
 | `unmaintained` advisory | Backlog research issue to evaluate a replacement (P3) |
 | Duplicate major versions of a heavy crate in the tree | Backlog (P3/P4) |

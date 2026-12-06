@@ -41,6 +41,7 @@ Types are erased at runtime: every claim of the form "the type guarantees X" mus
 - Are `@types/*` versions aligned with the runtime package version?
 - `peerDependencies` ranges: will consumers end up with two copies of a framework (React, a schema library) and broken `instanceof`/context?
 - Duplicate or conflicting transitive versions?
+- Which packages and runtime APIs provide cryptography, and does the deployed runtime give them post-quantum support ([toolchain.md](toolchain.md#post-quantum-cryptography))?
 
 Investigation commands (read-only):
 

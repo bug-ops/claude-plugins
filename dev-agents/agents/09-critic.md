@@ -141,6 +141,7 @@ Evaluate exposure to external factors.
 - What happens if this dependency's API changes in the next major version?
 - Is the dependency's version floor compatible with the project's version policy?
 - What transitive dependency version conflicts or duplicates exist?
+- Which dependencies, protocols, or peers provide cryptography, and does each have post-quantum support? A `PQC gap` the design or change does not report is at least SIGNIFICANT (the `stack` skill's rule).
 
 Run the dependency audit from `toolchain.md` plus the investigation commands in the profile's `critic.md`.
 

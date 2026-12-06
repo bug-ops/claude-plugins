@@ -1,6 +1,6 @@
 ---
 name: research-protocol
-description: "Research and monitoring protocol for Rust, TypeScript, and Luau/Lua projects: dependency health, security advisories, competitive parity, innovation research, issue filing. Used by the researcher agent; invoked directly it delegates to a background researcher."
+description: "Research and monitoring protocol for Rust, TypeScript, and Luau/Lua projects: dependency health, security advisories, post-quantum readiness of cryptographic dependencies, competitive parity, innovation research, issue filing. Used by the researcher agent; invoked directly it delegates to a background researcher."
 argument-hint: "[dependencies|research|parity|full]"
 ---
 
@@ -51,6 +51,8 @@ Update priority and issue filing — see [Research Protocol](${CLAUDE_PLUGIN_ROO
 
 For security advisories: spawn `sdd-orchestrator` agent before filing (see [SDD Integration](${CLAUDE_PLUGIN_ROOT}/skills/continuous-improvement/references/sdd-integration.md)). Major version bumps (P3/P4) and routine patch/minor updates: file directly.
 
+Post-quantum readiness is part of this phase in every session, the delta check included: inventory the dependencies that provide cryptography, find those without post-quantum support, and research the way out for each. See [Research Protocol](${CLAUDE_PLUGIN_ROOT}/skills/research-protocol/references/research-protocol.md#post-quantum-readiness).
+
 ## Phase 2: Research & Innovation (`research`, `full`)
 
 Search for new techniques relevant to the project's domain:
@@ -94,5 +96,5 @@ When applicable to the project (see [Research Protocol](${CLAUDE_PLUGIN_ROOT}/sk
 Before finishing:
 
 1. Append a methodology-only retrospective to `.local/testing/process-notes.md` (inside a cycle, put it in the handoff `## Retrospective` instead); a technique that proved effective becomes a playbook, a failed one is documented and dropped
-2. Print a summary: dependency advisories found, research issues filed, parity gaps identified
+2. Print a summary: dependency advisories found, `PQC gap`s found and the state of each open `pqc` issue, research issues filed, parity gaps identified
 3. Write handoff with **Research Results** section listing all filed issue URLs and spec paths

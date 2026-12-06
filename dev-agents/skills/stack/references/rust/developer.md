@@ -33,13 +33,16 @@ Run `cargo check` after each function, `impl` block, or module.
 ## Never Weaken Checks — Rust Forms
 
 - Do not delete, `#[ignore]`, or loosen a failing test
-- Do not add `#[allow]` to silence a lint; a justified exception is `#[expect(lint, reason = "...")]` ([Lint Policy](toolchain.md#lint-policy))
+- Never write `#[allow]` or `#![allow]`, in any position. A justified exception is `#[expect(lint, reason = "...")]` with a mandatory `reason`, on the narrowest item ([Lint Policy](toolchain.md#lint-policy))
+- Do not lower a lint level in `[lints]` / `[workspace.lints]`, `clippy.toml`, or `RUSTFLAGS` to make code pass
 - On a `disallowed_methods` error, follow the `reason` and use the named replacement; the only exception is `#[expect(clippy::disallowed_methods, reason = "...")]` explaining why this call site differs
 - Do not discard `Result`s with `let _ =` or `.ok()` to silence warnings
 
 ## Dependencies Added
 
 In the handoff list name, version, and reason. Workspace rule: version in root `Cargo.toml`, `workspace = true` in the crate, alphabetical order.
+
+A crate that provides cryptography (TLS, key exchange, signatures, encryption, tokens) is added or bumped only with the checks in [toolchain.md](toolchain.md#post-quantum-cryptography) passing on the resulting tree. A gap you cannot close goes into the handoff as a `PQC gap` with a `security` Follow-up.
 
 ## Anti-patterns
 
@@ -50,4 +53,5 @@ In the handoff list name, version, and reason. Workspace rule: version in root `
 - `bool` parameters where an enum would document intent
 - Public struct fields that allow invalid states
 - Unbounded `join_all` instead of `buffer_unordered(N)`
-- `#[allow]` instead of `#[expect(lint, reason = "...")]`
+- `#[allow]` or `#![allow]` in any form; `#[expect]` without `reason`, wider than the item that triggers the lint, or left in place after the lint stopped firing
+- Adding `ring`, or a crate that enables it by default, without switching the provider feature

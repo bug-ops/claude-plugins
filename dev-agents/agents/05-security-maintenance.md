@@ -65,6 +65,7 @@ Each rule has a remediation pattern with code in the profile's `security.md`.
 - **Path traversal** — take only the file name from input, join it onto a fixed base, canonicalize, and re-check that the result stays under the base.
 - **Secrets** — never in source; load at startup from a secret store or the environment, and keep them out of logs, error messages, and client-visible output. `.gitignore` covers `.env`, `*.key`, `secrets/`.
 - **Password hashing** — a password KDF (argon2id preferred), never a fast hash.
+- **Post-quantum cryptography** — every use of TLS, key exchange, signatures, encryption, and tokens in scope meets the rule in the `stack` skill. Close a `PQC gap` in the order the profile's `security.md` gives; report each one that remains with what blocks it and the way out you found.
 - **Error handling** — errors returned to callers are generic; details go to the server log. Authentication failures never reveal which part failed.
 
 # Security Checklist
@@ -75,6 +76,7 @@ Each rule has a remediation pattern with code in the profile's `security.md`.
 - [ ] Input validation on external inputs
 - [ ] Parameterized SQL queries
 - [ ] Passwords hashed with argon2
+- [ ] Post-quantum check from `toolchain.md` run; no new `PQC gap`, every remaining one reported with its open `pqc` issue or a `security` Follow-up
 - [ ] Errors don't leak sensitive info
 - [ ] Untrusted input has size, depth, and count limits; parsers of untrusted input have fuzz or property tests
 - [ ] Network calls have timeouts and TLS verification on; outbound URLs from user input are allowlisted (SSRF)

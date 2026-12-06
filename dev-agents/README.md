@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.2.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.3.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Luau-orange)](#stack-profiles)
 
@@ -11,7 +11,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
 ## Features
 
 - **15 specialized agents** covering the entire development lifecycle including continuous improvement and technical writing
-- **Stack profiles** — `stack` skill detects Rust, TypeScript, Luau/Lua, or any combination, and loads per-role language rules (toolchain commands, idioms, anti-patterns, checklists); adding a language is adding one references directory
+- **Stack profiles** — `stack` skill detects Rust, TypeScript, Luau/Lua, or any combination, and loads per-role language rules (toolchain commands, idioms, anti-patterns, checklists) and the cross-profile post-quantum cryptography rule; adding a language is adding one references directory
 - **22 productivity skills** for enhanced workflows:
   - **stack** — Stack detection and per-language reference loader; loaded by every agent at startup
   - **team-develop** — Multi-agent development orchestration with peer-to-peer communication
@@ -25,7 +25,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, cross-interface testing, bug filing
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity, research issue filing
   - **arch-inspect** — Architecture and code-quality audit protocol: type safety, modularity, testability, readability, DRY, async concurrency
-  - **security-audit** — Vulnerability audit protocol: dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto, auth, crash-DoS, supply chain
+  - **security-audit** — Vulnerability audit protocol: dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain
   - **init-project** — Scaffold project infrastructure for the dev-agents plugin (Rust, TypeScript, Luau/Lua, polyglot)
   - **release** — Release preparation: version bump, changelog, docs refresh
   - **readme-generator** — Professional README generation
@@ -43,9 +43,10 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
 Every agent (except `sdd-orchestrator` and `tech-writer`) loads the `stack` skill first. It decides which profiles apply and which reference files the agent must read before touching code:
 
 1. **Detection** — an explicit `Stack: rust,typescript` line in the task prompt wins (orchestration skills always pass it). Otherwise: `Cargo.toml` → `rust`; `tsconfig.json` or a `package.json` that lists TypeScript → `typescript`; a plain-JS `package.json` → `typescript` in JavaScript mode; Rojo project files, `wally.toml`, or a Roblox `pesde.toml` → `luau` in Roblox mode; `.luaurc` or a Lune setup → `luau` in standalone mode; rockspecs or `.luarc.json` → `luau` in Lua mode. Files in the task scope (`.rs`, `.ts`, `.tsx`, `.js`, `.luau`, `.lua`, ...) add their profile, so a Rust repository with Node bindings gets both.
-2. **Loading** — for each profile the agent reads `references/<profile>/toolchain.md` (manifest, check/lint/format/test/doc/audit commands, version policy) and its role file (`developer.md`, `reviewer.md`, `security-audit.md`, ...), then loads the profile's knowledge skills (`rust-modern-apis` for Rust).
+2. **Loading** — for each profile the agent reads `references/<profile>/toolchain.md` (manifest, check/lint/format/test/doc/audit commands, version policy) and its role file (`developer.md`, `reviewer.md`, `security-audit.md`, ...), then loads the profile's knowledge skills (`rust-modern-apis` for Rust). The Rust profile forbids `#[allow]` and `#![allow]` everywhere: a lint is suppressed only with `#[expect(lint, reason = "...")]` on the narrowest item.
 3. **Project rules win** — `CLAUDE.md`, `.claude/rules/`, the CI workflow, and manifest scripts override profile defaults.
-4. **Evidence** — every handoff starts its Context with `Stack: rust (toolchain, developer, rust-modern-apis)`, so the lead and downstream agents can verify the rules were applied.
+4. **Post-quantum cryptography** — when a task touches cryptography (TLS, key exchange, signatures, encryption, tokens, certificates, or a dependency, config, or CI step that provides them), every agent requires the NIST standards (ML-KEM, ML-DSA or SLH-DSA, hybrid `X25519MLKEM768` in TLS), reports each `PQC gap` instead of accepting it silently, and keeps a `pqc`-labelled risk issue open with the researched way out. The libraries, versions, and check commands per language are in the "Post-Quantum Cryptography" section of each profile's `toolchain.md`.
+5. **Evidence** — every handoff starts its Context with `Stack: rust (toolchain, developer, rust-modern-apis)`, so the lead and downstream agents can verify the rules were applied.
 
 | Profile | Covers | Version policy | Knowledge skills |
 |---|---|---|---|
@@ -117,6 +118,7 @@ Expert in:
 - Secure coding practices
 - Supply chain security
 - Security-focused code review
+- Post-quantum readiness of cryptographic dependencies and configuration
 
 **Use when**: Security audits, dependency updates, addressing vulnerabilities.
 
@@ -127,7 +129,7 @@ Focuses on:
 - Code quality review and a full check-suite run
 - Adherence to the stack's idioms and modern-API usage
 - Performance considerations
-- Security review
+- Security review, including cryptography without post-quantum support
 - Best practices enforcement
 - Follow-up issues: triages every agent's Follow-ups and every new `TODO`/`FIXME`/`HACK`/`XXX` in the diff, files self-contained issues (duplicate check, P0–P4 and category labels, real relations; security items go to the private advisory process), and has markers rewritten to `TODO(#N)`
 
@@ -209,6 +211,7 @@ Read-only live testing specialist:
 Read-only research and monitoring specialist:
 - Monitors dependency health (`cargo outdated`, `cargo deny check advisories`; `<pm> outdated`, `npm audit`)
 - Researches new architectural patterns, packages, and ecosystem evolution
+- Inventories cryptographic dependencies, classifies their post-quantum support, and files one `pqc` issue per gap
 - Tracks competitive parity against reference projects
 - Spawns `sdd-orchestrator` agent to produce specs for significant findings before filing issues
 - Files research and dependency GitHub issues with P0–P4 priority labels
@@ -238,7 +241,7 @@ Read-only architecture analyst for continuous improvement cycles:
 
 Read-only security analyst for continuous improvement cycles:
 - Runs dependency scanners first (cargo audit/deny, npm/pnpm audit, gitleaks) for confirmed, zero-false-positive findings
-- Scans for exposed secrets, unjustified `unsafe` and escape hatches, injection and path traversal, XSS and prototype pollution, crypto misuse, broken authn/authz
+- Scans for exposed secrets, unjustified `unsafe` and escape hatches, injection and path traversal, XSS and prototype pollution, crypto misuse and missing post-quantum support, broken authn/authz
 - Flags crash-based denial of service (panics on untrusted input, unhandled rejections, event-loop blocking) and supply-chain risk (`build.rs`, proc-macros, install scripts)
 - Every finding carries a severity (Critical/High/Medium/Low) and a concrete attack scenario that proves it is exploitable
 - Files GitHub security issues; never modifies source code or dependencies
@@ -564,7 +567,7 @@ Vulnerability and security-hardening audit protocol used by `security-analyst`. 
 | `unsafe` | Unsafe and escape-hatch code: Rust `unsafe` without `// SAFETY:`, FFI, hand-written `Send`/`Sync`; TypeScript `any`, unvalidated casts, `eval`; Luau `loadstring`, `getfenv`/`setfenv`, `require(assetId)` |
 | `secrets` | Hardcoded keys/tokens/passwords, secrets in logs and errors, `.gitignore` gaps |
 | `input` | SQL/command injection, path traversal, untrusted deserialization, prototype pollution, XSS, SSRF, ReDoS, integer overflow |
-| `crypto` | Weak algorithms, custom crypto, non-CSPRNG randomness, plaintext passwords, non-constant-time comparison |
+| `crypto` | Weak algorithms, custom crypto, non-CSPRNG randomness, plaintext passwords, non-constant-time comparison, cryptography without post-quantum support |
 | `auth` | Broken authn/authz, user enumeration, timing side-channels, insecure session/token handling |
 | `panics` | Crash and resource-exhaustion DoS: panics, uncaught exceptions, unhandled rejections, blocked runtime or event loop, unbounded allocation |
 | `supply-chain` | `build.rs` and proc-macro trust, install scripts, typosquatting and dependency confusion, provenance, dependency surface |

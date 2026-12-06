@@ -44,8 +44,8 @@ pedantic = { level = "warn", priority = -1 }
 unwrap_used = "warn"
 expect_used = "warn"
 undocumented_unsafe_blocks = "warn"
-allow_attributes = "warn"
-allow_attributes_without_reason = "warn"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
 ```
 
 ```toml
@@ -61,7 +61,7 @@ warnings = "deny"
 ```
 
 - **Group priority**: lint groups carry `priority = -1`; without it clippy reports `lint_groups_priority` once a member lint of the group is set in the same table.
-- **Exceptions** use `#[expect(lint, reason = "...")]`, never `#[allow]`: `#[allow]` trips `allow_attributes`, and `#[expect]` fails when it goes stale. `#[expect]` and `reason` need MSRV >= 1.81.
+- **Suppression** is `#[expect(lint, reason = "...")]` only; `#[allow]` and `#![allow]` are forbidden ([Lint Policy](toolchain.md#lint-policy)). Both lints are `deny`, not `warn`, so the ban holds in every clippy run, also without `-D warnings`. Neither lint catches an inner `#![allow]` that carries a `reason`: the audit searches for it with the command in the Lint Policy and lists every hit as a gap. `#[expect]` and `reason` need MSRV >= 1.81; a lower MSRV is itself a gap, not a licence for `#[allow]`.
 - **`unsafe`**: workspace `deny`; a legitimate `unsafe` module carries `#[expect(unsafe_code, reason = "...")]`. A crate with no `unsafe` also gets `#![forbid(unsafe_code)]`; the workspace level stays `deny` because `forbid` cannot be relaxed by `#[expect]`.
 - **Members** opt in with `[lints] workspace = true`; such a member cannot also have its own `[lints.*]` tables, so per-crate policy goes in a crate attribute.
 - **`build.warnings = "deny"`**: while work is in progress, `cargo check --config build.warnings=warn` relaxes it.

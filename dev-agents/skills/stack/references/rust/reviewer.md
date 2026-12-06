@@ -8,9 +8,15 @@
 - [ ] Bug-fix PRs: could a `disallowed-methods` / `disallowed-types` entry in `clippy.toml` prevent this bug class?
 - [ ] Library errors use `thiserror` with `#[source]` chains; application code adds `.context(...)`?
 
+### Lint Suppression
+- [ ] No `#[allow]` or `#![allow]` in the diff, in any position (item, module, crate root, `cfg_attr`)? Each one is 🟡 IMPORTANT; clippy does not catch the inner form with a `reason`, so search the diff ([Lint Policy](toolchain.md#lint-policy)).
+- [ ] Every `#[expect]` has a `reason` that justifies this site, sits on the narrowest item, and is fulfilled (no `unfulfilled_lint_expectations`)?
+- [ ] No lint level lowered in `[lints]` / `[workspace.lints]`, `clippy.toml`, or `RUSTFLAGS`?
+
 ### Safety
 - [ ] Every `unsafe` block has a `// SAFETY:` comment stating the invariant (`undocumented_unsafe_blocks` checks presence; review checks the invariant)?
 - [ ] SQL built with bound parameters (`sqlx::query!`, `bind`), never `format!`?
+- [ ] Change touches TLS, key exchange, signatures, encryption, tokens, or a crate that provides them: no `ring` in the tree, `rustls` on a post-quantum provider with `prefer-post-quantum`, every remaining `PQC gap` reported ([toolchain.md](toolchain.md#post-quantum-cryptography))?
 
 ### Formatting
 - 🔵 NITPICK formatting findings are fixed by running `cargo +nightly fmt`.
@@ -82,4 +88,5 @@ let s = unsafe { std::str::from_utf8_unchecked(buf) };
 cargo expand module::path      # Macro expansion
 cargo semver-checks            # API compatibility
 cargo clippy --all-targets --all-features --workspace -- -D warnings    # Linting
+git diff <base>...HEAD -U0 -- '*.rs' | rg '^\+.*#!?\[(cfg_attr\(.*, *)?allow\b'   # forbidden suppressions added on the branch
 ```

@@ -143,6 +143,16 @@ export async function verifyPassword(hash: string, password: string): Promise<bo
 
 Without a native dependency, `crypto.scrypt` from `node:crypto` with a random 16-byte salt is acceptable. `bcrypt` truncates input at 72 bytes.
 
+## Post-Quantum Cryptography
+
+Runtime floors, libraries, and check commands: [toolchain.md](toolchain.md#post-quantum-cryptography). Closing a `PQC gap`, in order of preference:
+
+1. Raise the runtime to one that links OpenSSL 3.5 or newer and remove any `ecdhCurve` list that leaves out `X25519MLKEM768`.
+2. Move signing, verification, and key establishment to the runtime's `node:crypto` or Web Crypto post-quantum algorithms, and tokens to `jose` with an `ML-DSA` algorithm; replace classical-only packages.
+3. When the runtime, the protocol, or the peer has no post-quantum path yet, keep the code working, keep the risk issue open with the upstream tracking link, and say so in the handoff.
+
+Raising `engines.node` is a breaking change for a published package: state it in the handoff.
+
 ## Error Handling Security
 
 ```ts
@@ -169,6 +179,7 @@ Production error handlers return no stack traces (`NODE_ENV=production`, a custo
 - [ ] No secret behind a public env prefix or in a client-imported module
 - [ ] Every escape hatch (`any`, unvalidated `as`, `eval`, `innerHTML`, `Buffer.allocUnsafe`) documented and wrapped
 - [ ] Passwords hashed with argon2id (or scrypt)
+- [ ] Runtime links OpenSSL 3.5 or newer, no `ecdhCurve` list drops the hybrid group, no classical-only crypto package in the production tree, and every remaining `PQC gap` has an open risk issue
 - [ ] Security headers and a CSP set (`helmet` or the framework equivalent); cookies `httpOnly`, `secure`, `sameSite`
 - [ ] Lint rules on request-path code: `no-floating-promises`, `no-misused-promises`, `no-explicit-any`, `no-unsafe-*`, `no-implied-eval`
 

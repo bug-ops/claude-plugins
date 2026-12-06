@@ -144,6 +144,7 @@ Cleanup is part of the design: every `Connect` has an owner that disconnects it 
 - [ ] Runtime floor decided (Roblox only, Lune, or a Lua version) and recorded
 - [ ] Trust boundaries identified, each with one validator
 - [ ] Module dependency graph acyclic; `shared` depends on nothing realm-specific
+- [ ] No public-key cryptography in Luau; services and endpoints the design depends on checked for post-quantum support ([toolchain.md](toolchain.md#post-quantum-cryptography))
 
 ## Tools
 

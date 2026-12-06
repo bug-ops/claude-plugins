@@ -21,6 +21,7 @@
 - [ ] SQL built with parameters or a query builder, never template strings?
 - [ ] `child_process` calls use `execFile`/`spawn` with argument arrays, not shell strings with user input?
 - [ ] Secrets never shipped in client bundles (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_` prefixes)?
+- [ ] Change touches TLS, key exchange, signatures, encryption, tokens, or a package that provides them: no classical-only package added, no `ecdhCurve` list without the hybrid group, every remaining `PQC gap` reported ([toolchain.md](toolchain.md#post-quantum-cryptography))?
 
 ### Testing
 - [ ] No `.only` or `.skip` left in tests?

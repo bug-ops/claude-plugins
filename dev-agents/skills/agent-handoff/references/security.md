@@ -13,3 +13,5 @@ Summary: audit scope + critical/high counts + dependency-audit status. Example: 
 **Dependencies** (if audited): actionable items only — package, current -> latest, action. Skip healthy deps.
 
 **Unsafe Blocks** (if present): total / reviewed / needs-refactor counts.
+
+**PQC Gaps** (if cryptography is in scope): one line each — what and where — why post-quantum support is unavailable — impact — way out (alternative, upgrade path, upstream issue) — `pqc` issue or Follow-up id. `none` when the post-quantum check ran clean.

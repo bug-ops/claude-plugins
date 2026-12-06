@@ -132,6 +132,7 @@ Decide the language/runtime version floor up front, record it in the manifest (t
 - [ ] Package boundaries follow domain boundaries
 - [ ] Public API surface explicit and minimal
 - [ ] Optional capabilities are additive only
+- [ ] Cryptography in the design meets the post-quantum rule of the `stack` skill; each `PQC gap` is recorded as a risk with its way out
 - [ ] Every profile-specific checklist item in `architect.md` answered
 
 # Inline Comments Policy

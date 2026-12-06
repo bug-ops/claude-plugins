@@ -47,7 +47,7 @@ Before any team setup, classify the task from `$ARGUMENTS` and confirm with the 
 |---|---|---|
 | "fix", "bug", "broken", "panic", "regression", crash, stack trace, file:line reference | `bug-fix` | [Workflow: Bug Fix](#workflow-bug-fix) |
 | "refactor", "rename", "extract", "restructure", "cleanup", "move module" (behavior preserved) | `refactoring` | [Workflow: Refactoring](#workflow-refactoring) |
-| "vulnerability", "CVE", "RUSTSEC", "GHSA", "npm audit", "audit", "unsafe review", credential leak | `security` | [Workflow: Security](#workflow-security) |
+| "vulnerability", "CVE", "RUSTSEC", "GHSA", "npm audit", "audit", "unsafe review", credential leak, "post-quantum", "PQC gap" | `security` | [Workflow: Security](#workflow-security) |
 | "docs", "README", "mdBook", "doc comment", "rustdoc", "TSDoc", "user guide", "API reference" | `docs` | [Workflow: Documentation](#workflow-documentation) |
 | "bump", "update dependency", "cargo update", "npm update", "pnpm update", "wally install", "pesde update", "upgrade {package}", lockfile changes | `dependency` | [Workflow: Dependency Bump](#workflow-dependency-bump) |
 | "optimize", "speed up", "reduce allocations", "profile", "benchmark", "hot path", latency/throughput numbers | `performance` | [Workflow: Performance](#workflow-performance) |
@@ -528,7 +528,7 @@ If the change is API-doc-only and includes new runnable examples (Rust doctests)
 | Task | Owner | Description |
 |---|---|---|
 | update | developer | Apply bump in the manifest (`Cargo.toml`, `package.json`, `wally.toml`, `pesde.toml`, `*.rockspec`), regenerate the lockfile, resolve compile and type errors |
-| audit | security | Dependency audit from the stack profile (`cargo deny check` / `cargo audit`, `npm audit` / `pnpm audit`): new advisories (RUSTSEC, GHSA), yanked or deprecated packages |
+| audit | security | Dependency audit from the stack profile (`cargo deny check` / `cargo audit`, `npm audit` / `pnpm audit`): new advisories (RUSTSEC, GHSA), yanked or deprecated packages, and the post-quantum check from `toolchain.md` when the bump touches a cryptographic dependency |
 | validate-tests | tester | Run full workspace test suite, integration tests, doctests |
 | validate-critique | impl-critic | **Adversarial critique of API-breakage adapters: incorrect migration, behavior drift, missed edge cases (MANDATORY)** |
 | review | reviewer | Review diff of the manifest and lockfile, any API breakage adapters |

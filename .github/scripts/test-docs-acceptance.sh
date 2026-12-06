@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Machine-checkable doc-level acceptance for #84, #85, #79 (M4, M7, M10) and #77.
+# Machine-checkable doc-level acceptance for #84, #85, #79 (M4, M7, M10), #77,
+# the post-quantum cryptography rule, and the #[expect]-only lint suppression rule.
 set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
@@ -27,6 +28,25 @@ for f in toolchain architect arch-inspect security-audit security; do
 done
 check "#84 init-project audits the Lint Baseline" has "$plugin/skills/init-project/SKILL.md" 'Lint Baseline'
 check "#84 developer.md exception form is #[expect]" has "$rust/developer.md" '#[expect('
+
+# lint suppression: #[expect] with a reason is the only form
+check "expect baseline denies allow_attributes" has "$rust/init.md" 'allow_attributes = "deny"'
+check "expect baseline denies allow_attributes_without_reason" has "$rust/init.md" 'allow_attributes_without_reason = "deny"'
+check "expect Lint Policy forbids the outer and the inner form" has "$rust/toolchain.md" '`#[allow]` and `#![allow]` are forbidden'
+check "expect reviewer.md has the Lint Suppression checklist" grep -q '^### Lint Suppression' "$rust/reviewer.md"
+
+# post-quantum cryptography: one rule in stack, one section per profile, role files link to it
+check "pqc stack/SKILL.md carries the rule" grep -q '^## 6\. Post-quantum cryptography' "$plugin/skills/stack/SKILL.md"
+for p in rust typescript luau; do
+  refs=$plugin/skills/stack/references/$p
+  check "pqc $p/toolchain.md has the Post-Quantum Cryptography section" grep -q '^## Post-Quantum Cryptography' "$refs/toolchain.md"
+  for f in security security-audit researcher reviewer developer critic architect; do
+    check "pqc $p/$f.md links to the toolchain section" has "$refs/$f.md" 'toolchain.md#post-quantum-cryptography'
+  done
+done
+check "pqc security-audit has the post-quantum readiness vector" has "$plugin/skills/security-audit/SKILL.md" '**Post-quantum readiness**'
+check "pqc research-protocol has the Post-Quantum Readiness procedure" grep -q '^## Post-Quantum Readiness' "$plugin/skills/research-protocol/references/research-protocol.md"
+check "pqc rust deny.toml policy bans ring" has "$rust/security.md" 'crate = "ring"'
 
 # #85: structural API ban as the first-choice fix
 ci_item() { awk '/^2\. If a bug category recurs/{p=1;print;next} p&&/^[0-9]+\. /{exit} p' "$plugin/skills/continuous-improvement/SKILL.md"; }

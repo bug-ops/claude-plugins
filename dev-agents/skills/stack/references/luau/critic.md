@@ -41,6 +41,7 @@ Types are erased at runtime and Luau's checker is structural: every claim of the
 - Free-model or marketplace assets in the place (inserted scripts, plugins): do they `require` remote asset ids or contain obfuscated code? A backdoor is server-side code execution.
 - Does the project depend on a package that monkey-patches globals or yields at require time?
 - Toolchain pins in `rokit.toml`: does a tool upgrade (Rojo, luau-lsp) change sourcemap or type-checking behavior?
+- Does the design rely on cryptography from the platform, an external service, or the linked OpenSSL, and is its post-quantum support confirmed ([toolchain.md](toolchain.md#post-quantum-cryptography))?
 
 Investigation commands (read-only):
 

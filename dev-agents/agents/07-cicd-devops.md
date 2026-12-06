@@ -39,6 +39,7 @@ The profile's `cicd.md` holds the complete workflow for each language. Every wor
 - **check** job (format, lint, type check) runs first; **test** (OS matrix), **coverage**, and **security** jobs run after it, `fail-fast: false` on matrices.
 - `concurrency` group per workflow and ref with `cancel-in-progress: true`; `timeout-minutes` on every job.
 - Least privilege: top-level `permissions: contents: read`; widen per job only where needed (release, publish, PR comments).
+- The **security** job includes the profile's post-quantum gate, so a cryptographic library or provider without post-quantum support fails CI.
 - CI runs the profile's **full check suite** from `toolchain.md` (or the project's CI-matching commands) — local checks and CI must match exactly, same flags and env vars.
 - Polyglot repos: one job set per profile, path filters so a change in one language does not rebuild the other.
 

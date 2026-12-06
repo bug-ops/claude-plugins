@@ -21,6 +21,7 @@
 - [ ] User-generated text shown to other players passed through `TextService` filtering?
 - [ ] No `loadstring`, `getfenv`/`setfenv`, or `require(assetId)` of third-party assets?
 - [ ] No `RemoteFunction:InvokeClient`?
+- [ ] Change touches signatures, encryption, tokens, or TLS settings: no public-key scheme written in Luau, Lua mode keeps the hybrid group, every remaining `PQC gap` reported ([toolchain.md](toolchain.md#post-quantum-cryptography))?
 
 ### Lifecycle
 - [ ] Every new connection, thread, and instance has a cleanup path (player leaving, round ending, object destroyed)?

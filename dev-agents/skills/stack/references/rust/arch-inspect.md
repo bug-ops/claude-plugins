@@ -100,7 +100,7 @@ API naming (Rust API Guidelines):
 
 - **No `[workspace.lints]`** — per-crate `#![warn(...)]` drifts. Compare against the single baseline in [init.md](init.md#lint-baseline); members opt in with `[lints] workspace = true`.
 - **`missing_docs` not enforced** — `#![warn(missing_docs)]` plus the toolchain.md **Doc gate** (`--deny rustdoc::broken_intra_doc_links`).
-- **Blanket `#[allow(...)]`** — crate-level allows of `dead_code`, `unused`, or Clippy groups. Prefer a scoped `#[expect(lint, reason = "...")]` (Rust 1.81+, respect MSRV).
+- **`#[allow(...)]` attributes** — every `#[allow(...)]` and `#![allow(...)]` is a finding ([Lint Policy](toolchain.md#lint-policy)): `rg -n '#!?\[(cfg_attr\(.*, *)?allow\b' --type rust`. Crate- and module-level ones (`dead_code`, `unused`, Clippy groups) come first, since they hide whole classes of findings. Also flag `#[expect]` without `reason` and a baseline that leaves `allow_attributes` or `allow_attributes_without_reason` below `deny`. The fix is a scoped `#[expect(lint, reason = "...")]` or removing the cause (Rust 1.81+; a lower MSRV is a finding of its own).
 - **Unused and duplicate dependencies** — `cargo machete` hits and `cargo tree --duplicates` clusters.
 - **Feature combinations** — each `cargo hack check --feature-powerset` failure is a finding.
 - **Rustdoc warnings** — broken intra-doc links and code blocks without a language; count them.

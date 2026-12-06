@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-3.2.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-3.3.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -34,7 +34,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, bug filing
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity
   - **arch-inspect** — Architecture and code-quality audit protocol (type safety, modularity, testability, readability, DRY, async)
-  - **security-audit** — Vulnerability audit protocol (dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto, auth, crash-DoS, supply chain)
+  - **security-audit** — Vulnerability audit protocol (dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain)
   - **init-project** — Scaffold project infrastructure for the plugin (Rust, TypeScript, Luau/Lua, polyglot)
   - **release** — Release preparation: version bump, changelog, docs refresh
   - **readme-generator** — Professional README generation
@@ -64,7 +64,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
 | tech-writer | sonnet | User-facing documentation with mdBook, progressive disclosure |
 | researcher | sonnet | Dependency monitoring, security advisories, research, competitive parity |
 | arch-analyst | opus | Architecture audits: type system anti-patterns, DRY violations, structure, async defects |
-| security-analyst | opus | Vulnerability audits: dependency advisories, unsafe code, secrets, injection, crypto misuse, auth, supply chain |
+| security-analyst | opus | Vulnerability audits: dependency advisories, unsafe code, secrets, injection, crypto misuse, post-quantum readiness, auth, supply chain |
 
 **Best for**: Rust, TypeScript, and Luau/Lua projects, Roblox experiences and polyglot repositories included, requiring expert guidance in architecture, performance, security, testing, DevOps, or multi-agent team workflows.
 
