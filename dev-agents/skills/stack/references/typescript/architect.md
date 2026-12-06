@@ -148,6 +148,7 @@ Cancellation: every long-running async API accepts an `AbortSignal` and propagat
 - [ ] `exports` map designed; internal modules unreachable
 - [ ] Trust boundaries identified, each with one schema
 - [ ] Package dependency graph acyclic; project references mirror it
+- [ ] Runtime floor and crypto packages give post-quantum key establishment and signatures where the design uses them ([toolchain.md](toolchain.md#post-quantum-cryptography))
 
 ## Tools
 

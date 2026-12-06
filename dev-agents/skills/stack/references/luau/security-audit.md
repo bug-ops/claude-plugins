@@ -57,6 +57,7 @@ rg -n "OnServerEvent|OnServerInvoke|OnInvoke|SubscribeAsync|ProcessReceipt" -g '
 - **Home-made crypto** — hand-written hashing or "encryption" of remote payloads to stop exploiters is obfuscation, not security; the server must validate regardless.
 - **External services** — HMAC signatures on webhooks and external API requests use a secret from the Secrets Store and a constant-time comparison where the project verifies incoming signatures.
 - **Lua mode** — luaossl/lua-resty-* for TLS and crypto; flag MD5/SHA-1 for passwords and tokens.
+- **Post-quantum readiness** — apply the mode rules from [toolchain.md](toolchain.md#post-quantum-cryptography). Findings: a public-key scheme written in Luau; Lua mode linked to OpenSSL below 3.5, or a `setGroups`/`curveslist` value without `X25519MLKEM768`; RSA, EC, or Ed25519 keys created through `pkey.new` with no post-quantum counterpart beside them; an endpoint the experience or a Lune script calls whose handshake stays classical. Roblox transport the project cannot configure is recorded once as a platform dependency in the `pqc` risk issue, not per call site.
 
 ## 6. Authentication and Authorization
 
@@ -106,12 +107,13 @@ rg -n "require\(\s*[0-9]+" .
 - Tests for every remote validator: wrong types, `NaN`, `inf`, negative and fractional numbers, oversized strings, foreign Instances.
 - A periodic scan of the place file (or the Rojo tree) for remote requires and obfuscated scripts.
 - Secret scanning (gitleaks) on push; Open Cloud keys scoped and stored only in CI secrets.
+- Lua mode: a start-up or CI assertion that the linked OpenSSL is 3.5 or newer.
 
 ## Triage Mapping
 
 - Critical: currency, item, or damage authority on the client; an unvalidated remote that grants value; a remote require or backdoor; a secret in replicated code; `ProcessReceipt` that grants without saving.
 - High: remote handlers missing type or ownership checks; no session locking on player data (duplication); unfiltered user text shown to others; admin checks by name.
-- Medium: missing rate limits; `InvokeClient`; unbounded payloads; errors in shared loops.
+- Medium: missing rate limits; `InvokeClient`; unbounded payloads; errors in shared loops; classical-only signatures in Lua mode (key establishment without post-quantum support is High).
 
 **False positives**: `math.random` for cosmetic effects; `print` in Studio-only tooling; `:: any` around an untyped third-party API with a reason comment; `loadstring` in Studio plugins or command-bar utilities that never ship.
 

@@ -21,6 +21,8 @@ npm view <pkg> deprecated              # deprecation notice, if any
 npm ls <pkg>  |  pnpm why <pkg>        # who pulls a package in
 ```
 
+Post-quantum readiness: the commands in [toolchain.md](toolchain.md#post-quantum-cryptography) show the runtime's OpenSSL, the key-exchange and signature call sites, and the classical-only packages in the tree.
+
 `osv-scanner` pointed at the lockfile cross-checks advisories against OSV, which aggregates GHSA and other sources. Overrides (`overrides`, `pnpm.overrides`, `resolutions`) pinned for an old advisory are findings once the upstream fix is released — the pin can go.
 
 ## Sources
@@ -34,6 +36,7 @@ npm ls <pkg>  |  pnpm why <pkg>        # who pulls a package in
 | Size and weight | packagephobia (install size), bundlephobia (bundle size for front-end code) |
 | Native replacements | e18e community guidance, the `module-replacements` dataset |
 | Language and runtime evolution | TypeScript release notes, Node.js release schedule (LTS and end-of-life dates), TC39 proposals |
+| Post-quantum support of a runtime or package | Node.js `crypto`, `webcrypto`, and `tls` docs (history tables) and changelogs, the OpenSSL version per release in `https://nodejs.org/dist/index.json`, the package's changelog and upstream tracking issue |
 
 ## Package Health Signals
 
@@ -52,6 +55,8 @@ npm ls <pkg>  |  pnpm why <pkg>        # who pulls a package in
 |---------|----------|
 | GHSA advisory for a locked version in a runtime dependency | Immediate (P0/P1) |
 | Malicious-version or compromised-maintainer report for any locked package | Immediate (P0) |
+| Deployed runtime linked to OpenSSL below 3.5, or an `ecdhCurve` list without `X25519MLKEM768` | `pqc` issue (P1) |
+| Token, signature, or certificate package with classical algorithms only (`jsonwebtoken`, `node-forge`, `elliptic`, `tweetnacl`) | `pqc` issue (P2) |
 | Advisory only in a dev dependency not reachable at runtime | Next PR (P2) |
 | `deprecated` notice on a direct dependency | Next PR or backlog (P2/P3), with the suggested successor |
 | Node.js version in `engines` reaching end-of-life | Backlog research issue (P3) |

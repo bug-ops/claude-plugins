@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: "Vulnerability and security-hardening audit protocol for Rust, TypeScript, and Luau/Lua projects. Maps the attack surface, then activates expert knowledge across dependency advisories, unsafe and escape-hatch code, secret exposure, injection and input validation, cryptography misuse, authentication and authorization, crash and resource-exhaustion denial of service, network and filesystem hardening, supply-chain trust, and verification gates. Language-specific scanners and vectors come from the stack profile. Called by security-analyst at startup via Skill(...); invoked directly as /security-audit [focus] it delegates the audit to a background security-analyst."
+description: "Vulnerability and security-hardening audit protocol for Rust, TypeScript, and Luau/Lua projects. Maps the attack surface, then activates expert knowledge across dependency advisories, unsafe and escape-hatch code, secret exposure, injection and input validation, cryptography misuse and missing post-quantum support, authentication and authorization, crash and resource-exhaustion denial of service, network and filesystem hardening, supply-chain trust, and verification gates. Language-specific scanners and vectors come from the stack profile. Called by security-analyst at startup via Skill(...); invoked directly as /security-audit [focus] it delegates the audit to a background security-analyst."
 argument-hint: "[dependencies|unsafe|secrets|input|crypto|auth|panics|supply-chain|network|filesystem|gates|full]"
 ---
 
@@ -31,7 +31,7 @@ This protocol is language-neutral. For every profile detected by the `stack` ski
 | `unsafe` | Unsafe and escape-hatch code: memory-unsafe blocks, FFI and native modules, type-system bypasses, dynamic code evaluation |
 | `secrets` | Hardcoded keys/tokens/passwords, secrets in logs, errors, and client-shipped code, `.gitignore` gaps |
 | `input` | SQL/NoSQL/command injection, path traversal, untrusted deserialization, prototype pollution, integer overflow, ReDoS, unvalidated external input |
-| `crypto` | Weak algorithms, custom crypto, non-CSPRNG randomness, plaintext passwords, non-constant-time comparison |
+| `crypto` | Weak algorithms, custom crypto, non-CSPRNG randomness, plaintext passwords, non-constant-time comparison, cryptography without post-quantum support |
 | `auth` | Broken authn/authz, user enumeration, timing side-channels, insecure session/token handling |
 | `panics` | Crash and resource-exhaustion DoS: panics, uncaught exceptions, and unhandled rejections on untrusted input; unbounded allocation or recursion; a blocked runtime or event loop |
 | `supply-chain` | Build- and install-time code, registry sources and git dependencies, lockfile integrity, typosquatting and dependency confusion, provenance and vetting |
@@ -74,6 +74,7 @@ Enumerate and record, with file paths:
 - **Files and archives read** — uploads, imports, plugin/config directories, anything extracted.
 - **Deserialization sites** — every decode of external bytes, with its size and depth limits (or their absence).
 - **IPC, signals, sockets, shared memory, worker messages** — local surfaces that are often assumed trusted.
+- **Cryptographic boundaries** — every TLS listener and client, key exchange, signature, token, certificate, and encrypted store, with its algorithm and the library or provider behind it. This is the inventory for the post-quantum check in §5.
 - **Unsafe, FFI, and native-code boundaries** — where the language's guarantees stop.
 - **Build- and install-time code** — build scripts, macros, code generators, package lifecycle scripts.
 - **Client-delivered code** — anything bundled and shipped to browsers, where every embedded value is public.
@@ -171,7 +172,7 @@ Then run the profile's source search for credential-shaped literals.
 
 ## 5. Cryptography
 
-**Goal**: standard, current primitives used correctly; no home-grown crypto.
+**Goal**: standard, current primitives used correctly; no home-grown crypto; no public-key cryptography without post-quantum support left unreported.
 
 **Weak or broken algorithms** — MD5, SHA-1, DES, RC4, or ECB mode anywhere near a security decision. Flag their use for anything beyond non-security checksums.
 
@@ -184,6 +185,14 @@ Then run the profile's source search for credential-shaped literals.
 **Non-constant-time comparison** — `==` on secrets (MACs, tokens, password hashes) leaks length and content through timing. Secret comparison must use a constant-time equality.
 
 **Reused or hardcoded IV/nonce** — a fixed or counter-from-zero nonce with a stream cipher or GCM breaks confidentiality. Flag any hardcoded nonce/IV literal.
+
+**Post-quantum readiness** — apply the post-quantum rule of the `stack` skill to every cryptographic boundary from §0, in every `crypto` and `full` audit. For each one, establish from the lockfile, the build features, and the configuration (not from the manifest alone) whether key establishment and signatures use the NIST post-quantum standards, or a hybrid in TLS; the profile gives the commands. Prove a network endpoint with the handshake check from the `stack` skill. Each use that lacks them is a `PQC gap` and gets an issue:
+
+- Key establishment or encryption without post-quantum support is High (`P1`): traffic and stored ciphertext recorded today can be decrypted once a quantum computer exists, so the attack scenario is "record now, decrypt later".
+- Signatures, certificates, and tokens without it are Medium (`P2`): forgery needs the quantum computer at the time of the attack.
+- A gap that exists because the upstream library, the protocol, or the remote peer has no post-quantum support keeps its severity. It is filed as a risk with what you found on the way out (alternative library or provider, upgrade path, upstream tracking issue), not skipped as unfixable.
+
+A `PQC gap` is never a false positive, is never batched into a Low note, and cannot be closed as an accepted risk: its issue stays open until the risk is removed. When an open `pqc` issue already covers the gap, re-verify it and comment with what changed instead of filing a second one.
 
 ---
 
@@ -288,6 +297,7 @@ Gate classes; the profile names the concrete gates:
 - Dynamic checkers or sanitizers on code containing unsafe or native constructs.
 - A fuzz or property-test target for every parser of untrusted input (§0 lists them), and round-trip tests for encoders/decoders.
 - Dependency scanners in CI, not only on developer machines, with the lockfile committed and installs frozen.
+- A gate that fails the build when a cryptographic library or provider without post-quantum support enters the dependency tree.
 
 Report the gate matrix (present / absent per crate or package) in the handoff even when every gate is present — it is the evidence that the audit's negative findings hold.
 
@@ -300,11 +310,11 @@ Assign a severity and map it to the cycle-journal priority column:
 | Severity | Priority | Criteria |
 |----------|----------|----------|
 | **Critical** | `P0` | Actively exploitable now: committed secret, RCE, auth bypass, Critical advisory on the request path, secret shipped in a client bundle |
-| **High** | `P1` | Clear exploit vector: injection, XSS, unsafe-code UB or type confusion, path traversal, undocumented unsafe code, weak/absent password hashing |
-| **Medium** | `P2` | Real but bounded: crash-DoS on request path, weak crypto, advisory in a non-critical path, missing authz on a low-value action |
+| **High** | `P1` | Clear exploit vector: injection, XSS, unsafe-code UB or type confusion, path traversal, undocumented unsafe code, weak/absent password hashing, key establishment or encryption without post-quantum support |
+| **Medium** | `P2` | Real but bounded: crash-DoS on request path, weak crypto, signatures or tokens without post-quantum support, advisory in a non-critical path, missing authz on a low-value action |
 | **Low** | `P3` | Hardening / defense-in-depth: unmaintained deps without a known advisory, missing zeroize, license policy drift |
 
-File a GitHub issue for every Critical, High, and Medium finding. Batch same-kind Low findings into one issue. The literal `P0`-`P3` label is set at creation (create it and the `security` and `vulnerability` labels if missing, with `gh label create`; never use another priority scheme). Findings without a proven root cause are still filed as symptoms.
+File a GitHub issue for every Critical, High, and Medium finding. Batch same-kind Low findings into one issue. The literal `P0`-`P3` label is set at creation (create it and the `security` and `vulnerability` labels if missing, with `gh label create`; never use another priority scheme). A `PQC gap` issue also carries the `pqc` label. Findings without a proven root cause are still filed as symptoms.
 
 **P0 branch** — before filing a Critical finding publicly, check whether the repository supports private reporting (`SECURITY.md` routes to a private channel, or GitHub private vulnerability reporting is enabled). If so, use that channel; otherwise file a public issue labeled `P0`.
 
@@ -358,6 +368,7 @@ Write your handoff with a **Security Review** section:
 - Findings: <N total> (Critical: N, High: N, Medium: N, Low: N)
 - Issues filed: <links>
 - Scanners: <per profile, each scanner and its result, e.g. `<tool>`: N advisories> | `gitleaks`: <clean/N hits>
+- PQC gaps: <N, with issue links; "none" only after every cryptographic boundary from §0 was checked; "no cryptography in scope" when §0 lists none>
 - Modules audited: <list; feeds least-recently-audited selection next cycle>
 
 ### Findings by Category
@@ -368,6 +379,7 @@ Write your handoff with a **Security Review** section:
 | Secrets | N | ... |
 | Input / injection | N | ... |
 | Cryptography | N | ... |
+| Post-quantum readiness | N gaps | ... |
 | Auth / authz | N | ... |
 | Crash / resource DoS | N | ... |
 | Supply chain | N | ... |

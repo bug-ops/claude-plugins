@@ -21,6 +21,7 @@ allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]   # Unicode-3.0: un
 
 [bans]
 multiple-versions = "warn"
+deny = [{ crate = "ring", reason = "no post-quantum support", use-instead = "aws-lc-rs" }]
 ```
 
 ### cargo-outdated
@@ -134,6 +135,16 @@ pub fn hash_password(password: &str) -> Result<String> {
 }
 ```
 
+## Post-Quantum Cryptography
+
+Libraries, feature flags, and check commands: [toolchain.md](toolchain.md#post-quantum-cryptography). Closing a `PQC gap`, in order of preference:
+
+1. Upgrade the crate or switch its provider feature until the tree has no `ring` and every `rustls` runs with `prefer-post-quantum`.
+2. Replace a crate that has no post-quantum path with one that has.
+3. When neither exists yet, keep the code working, keep the risk issue open with the upstream tracking link, and say so in the handoff.
+
+The `ring` ban in `deny.toml` holds a clean tree. While a transitive `ring` cannot be removed yet, list the crates that may still pull it in under `wrappers = ["<crate>"]` on the ban entry and put the risk issue number into `reason`, so every new user of `ring` fails the audit.
+
 ## Error Handling Security
 
 ```rust
@@ -159,6 +170,7 @@ pub fn auth(user: &str, pass: &str) -> Result<Token> {
 - [ ] `cargo deny check` passes
 - [ ] All `unsafe` documented (`# Safety` on `unsafe fn`, `// SAFETY:` on blocks)
 - [ ] Passwords hashed with the `argon2` crate
+- [ ] `cargo tree -i ring --workspace --all-features --target all` matches no package, `ring` is banned in `deny.toml`, and every remaining `PQC gap` has an open risk issue
 - [ ] Clippy restriction lints (`unwrap_used`, `expect_used`, `indexing_slicing`, `arithmetic_side_effects`) enabled on request-path crates, with `allow-indexing-slicing-in-tests = true` added to the `clippy.toml` test exemptions from the [baseline](init.md#lint-baseline) so `--all-targets -D warnings` does not fail on test code
 
 ## Tools

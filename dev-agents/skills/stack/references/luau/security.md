@@ -82,6 +82,14 @@ Never use the client's report of hits, damage, currency, or position as truth; r
 
 Roblox: N/A — authentication belongs to the platform and the experience never receives a password. Lua mode: delegate to a vetted native Argon2id or bcrypt binding (verify the rock and its version) or to the host service's auth; never a hand-rolled scheme or a fast hash (MD5, SHA-1, plain SHA-256) for passwords.
 
+## Post-Quantum Cryptography
+
+Mode rules, libraries, and check commands: [toolchain.md](toolchain.md#post-quantum-cryptography). Closing a `PQC gap`, in order of preference:
+
+1. Lua mode: link the runtime against OpenSSL 3.5 or newer and remove any group list that leaves out `X25519MLKEM768`; use `lua-resty-openssl` for post-quantum key operations.
+2. Roblox and Lune: move the public-key operation out of Luau into a service the project runs under a profile that has post-quantum libraries.
+3. When the platform, the protocol, or the peer has no post-quantum path yet, keep the code working, keep the risk issue open with the upstream tracking link, and say so in the handoff.
+
 ## Error Handling Security
 
 - Server errors never reach the client with stack traces or internal state; remote handlers return a generic failure.
@@ -99,6 +107,7 @@ Roblox: N/A — authentication belongs to the platform and the experience never 
 - [ ] No `loadstring`, `require(assetId)` of untrusted assets, or `getfenv`/`setfenv`
 - [ ] `--!strict` on every new module; type check and `selene` clean with no file-wide `selene: allow` or `--!nocheck`; Lua mode: `lua-language-server --check` clean at `Warning`
 - [ ] Lua mode: passwords hashed with a vetted Argon2id or bcrypt binding
+- [ ] No public-key scheme written in Luau; Lua mode links OpenSSL 3.5 or newer with no group list that drops the hybrid; every remaining `PQC gap` has an open risk issue
 - [ ] Dependency and asset diffs reviewed
 
 ## Tools

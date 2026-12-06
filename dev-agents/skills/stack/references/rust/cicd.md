@@ -121,6 +121,8 @@ The `check` and `test` steps show the shape; replace them with the full check su
 
 **deny.toml**: use the policy file from `security.md`; the `security` job runs `cargo deny check` against it.
 
+**Post-quantum gate**: that policy bans `ring`, so the same job fails when a TLS or crypto provider without post-quantum support enters the tree. Do not drop the ban to make the job pass; an unavoidable transitive use is scoped with `wrappers` as `security.md` describes.
+
 ## Dependabot
 
 **.github/dependabot.yml:**

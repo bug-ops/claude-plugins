@@ -129,6 +129,7 @@ Pair with `incremental: true` in `tsconfig` and `eslint --cache`. Save caches on
 - `npm audit` / `pnpm audit` at `--audit-level high` (commands in `toolchain.md`) on every run.
 - `actions/dependency-review-action` blocks PRs that add vulnerable or disallowed-license dependencies (`allow-licenses` / `deny-licenses` inputs).
 - osv-scanner against the lockfile for a second advisory source; Socket for supply-chain signals (install scripts, typosquats, new maintainers) when the project uses it.
+- Post-quantum gate: assert the runtime links OpenSSL 3.5 or newer (`node -e 'const [M,m]=process.versions.openssl.split(".").map(Number);process.exit(M>3||(M===3&&m>=5)?0:1)'`) on the Node version the service deploys with, and ban the classical-only packages from `toolchain.md` with `no-restricted-imports`.
 - Install with `--ignore-scripts` in jobs that do not need lifecycle scripts; pnpm only runs dependency build scripts that are explicitly allowed (`onlyBuiltDependencies`) — keep that list short.
 
 ## Dependabot / Renovate

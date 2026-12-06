@@ -149,8 +149,9 @@ Quality attributes covered in this document and their relevance to the project.
 | ID | Requirement | Implementation |
 |----|------------|---------------|
 | NFR-SEC-001 | Data encryption at rest | {AES-256 / etc} |
-| NFR-SEC-002 | Data encryption in transit | {TLS 1.3+} |
+| NFR-SEC-002 | Data encryption in transit | {TLS 1.3 with hybrid post-quantum key exchange, e.g. X25519MLKEM768} |
 | NFR-SEC-003 | PII handling | {Masking / pseudonymization / deletion policy} |
+| NFR-SEC-004 | Post-quantum cryptography | {ML-KEM (FIPS 203) for key establishment; ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for signatures; every use without post-quantum support listed as a risk with its owner and way out} |
 
 ### 4.2 Authentication & Authorization
 

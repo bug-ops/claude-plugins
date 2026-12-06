@@ -48,6 +48,8 @@ Run the type check (`toolchain.md` **Type check**; regenerate `sourcemap.json` f
 
 In the handoff list name, version, manifest section (`[dependencies]`, `[server-dependencies]`, `[dev-dependencies]` in `wally.toml`; the pesde or rockspec equivalent), realm, and reason. Run the install so the lockfile and generated package folders update; the lockfile change goes in the same commit, the generated folders never.
 
+Cryptography (signatures, encryption, tokens, TLS settings) follows the mode rules in [toolchain.md](toolchain.md#post-quantum-cryptography). A gap you cannot close goes into the handoff as a `PQC gap` with a `security` Follow-up.
+
 ## Anti-patterns
 
 - `wait()`, `spawn()`, `delay()`, `Instance.new(class, parent)` with the parent argument (set `Parent` last)
@@ -59,3 +61,4 @@ In the handoff list name, version, manifest section (`[dependencies]`, `[server-
 - Polling loops (`while true do ... task.wait() end`) where an event exists (`Changed`, `GetPropertyChangedSignal`, `ChildAdded`)
 - `print` left in production code instead of the project's logger
 - Lua mode: implicit globals from a missing `local`, `table.getn`, `unpack` vs `table.unpack` mismatched to the target version
+- A public-key scheme (key exchange, signatures) written in Luau

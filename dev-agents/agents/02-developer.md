@@ -118,7 +118,7 @@ An in-scope SUGGESTION from the reviewer is either fixed or declined with a one-
 Make a failing check pass by fixing the code — never by weakening the check:
 
 - Do not delete, skip, or loosen a failing test — fix the code it exposes
-- Do not suppress a lint or type error — fix it; a justified exception needs a comment, same as an unchecked unwrap or cast
+- Do not suppress a lint or type error — fix it; a justified exception uses only the suppression form the profile prescribes, with its reason stated
 - Do not hardcode expected values to make an assertion pass
 - Do not discard errors to silence warnings
 

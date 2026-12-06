@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Post-quantum cryptography rule for every agent in `stack/SKILL.md`: require the NIST standards, search for cryptography without them, report each `PQC gap`, keep a `pqc` risk issue open with the researched way out.
+- `Post-Quantum Cryptography` section in the `rust`, `typescript`, and `luau` `toolchain.md` (libraries, versions, check commands), linked from the security, security-audit, researcher, reviewer, developer, critic, and architect profile files.
+- `security-audit`: cryptographic boundaries in the attack surface map, a post-quantum readiness vector with `P1`/`P2` triage, a dependency gate, and a `PQC gaps` line in the handoff.
+- `research-protocol`: post-quantum readiness procedure for cryptographic dependencies, run in every session and in the unchanged-HEAD delta check.
+- Rust profile: `ring` ban in the `deny.toml` policy as the CI gate for post-quantum providers.
+
+### Changed
+
+- Rust profile: `#[allow]` and `#![allow]` are forbidden in every position, `#[expect(lint, reason = "...")]` with a mandatory `reason` is the only suppression; the lint baseline raises `allow_attributes` and `allow_attributes_without_reason` from `warn` to `deny`.
+- Rust `reviewer`, `arch-inspect`, and `init` search for the inner `#![allow]` form that the clippy lints do not catch.
+- `code-reviewer`, `security-maintenance`, `architect`, `critic`, `researcher`, `cicd-devops`, and `team-develop` apply the post-quantum rule; the `security` and `researcher` handoff schemas report `PQC gap`s.
+- `spec-from-stream`: the NFR template asks for hybrid post-quantum key exchange in transit and adds a post-quantum cryptography requirement.
+
 ## [3.2.0] - 2026-11-24
 
 ### Added

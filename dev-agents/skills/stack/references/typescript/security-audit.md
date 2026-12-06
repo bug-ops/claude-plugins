@@ -68,6 +68,7 @@ rg -n "child_process|\bexec\(|execSync\(|shell:\s*true" --type ts --type js
 - **Password KDF** — `argon2`, `@node-rs/argon2`, `bcrypt`/`bcryptjs` (72-byte input limit), or `crypto.scrypt`. Plain `createHash("sha256")` of a password is a finding.
 - **Constant-time comparison** — `===` on HMACs, API keys, or tokens leaks timing. Require `crypto.timingSafeEqual`, which throws on length mismatch: compare fixed-length digests (HMAC both values first), and never short-circuit on length before it.
 - **IV/nonce** — `createCipheriv("aes-256-gcm", key, iv)` with a constant or reused `iv`; require `randomBytes(12)` per message and check the auth tag is verified (`setAuthTag` before `final`).
+- **Post-quantum readiness** — run the commands from [toolchain.md](toolchain.md#post-quantum-cryptography) against the deployed runtime, not only `engines.node`. Findings: a runtime linked to OpenSSL below 3.5; an `ecdhCurve` list without `X25519MLKEM768`; `generateKeyPair`/`createSign`/`createECDH`/`createDiffieHellman` with RSA, EC, Ed25519, or X25519 keys and no post-quantum counterpart beside them; JWTs signed with `RS*`, `PS*`, `ES*`, or `EdDSA` only; `node-forge`, `elliptic`, `tweetnacl`, or `jsonwebtoken` in the production tree; `@noble/post-quantum` doing secret-key operations. For browser-facing services, check the handshake at the public endpoint (CDN or proxy), not at the Node process behind it.
 
 ## 6. Authentication and Authorization
 
@@ -130,13 +131,14 @@ rg -n '"(github:|git\+|git://|https://github)' package.json
 - Runtime hardening where the deployment allows: the Node.js permission model (`--permission` with `--allow-fs-read`/`--allow-fs-write`), `--disable-proto=delete` against `__proto__`-based pollution.
 - `fast-check` property tests for every parser of untrusted input and round-trip tests for encoders/decoders; a coverage-guided fuzzer (Jazzer.js) where already set up.
 - The dependency audit, `npm audit signatures`, and a frozen-lockfile install in CI; secret scanning (gitleaks) on push.
+- Classical-only crypto packages banned by lint (`no-restricted-imports`), and a start-up or CI assertion that `process.versions.openssl` is 3.5 or newer.
 
 ## Triage Mapping
 
 - Critical: a Critical GHSA advisory on the request path, a secret behind a public env prefix or in a published tarball, `eval`/`vm`/`child_process` reachable with input.
-- High: XSS through an escape hatch, prototype pollution reaching an option sink, `jwt.decode` used for auth, `Math.random` tokens, a malicious or unexplained install script.
-- Medium: unhandled-rejection or event-loop-blocking DoS on the request path, ReDoS, missing body limits.
+- High: XSS through an escape hatch, prototype pollution reaching an option sink, `jwt.decode` used for auth, `Math.random` tokens, a malicious or unexplained install script, TLS or key establishment on a runtime or group list without post-quantum support.
+- Medium: unhandled-rejection or event-loop-blocking DoS on the request path, ReDoS, missing body limits, classical-only signatures and tokens.
 
 **False positives**: `any` in `.d.ts` shims for untyped third-party modules, `Math.random` for UI jitter or sampling, `innerHTML` with compile-time constant markup, `execSync` in build scripts and CLIs that only run on the developer's machine, `md5` for cache keys and ETags.
 
-**Handoff scanner line**: `` `<pm> audit`: <N advisories (prod / dev)> | `audit signatures`: <pass/fail> | `osv-scanner`: <N> ``. References cite `GHSA-xxxx-xxxx-xxxx` and the CVE.
+**Handoff scanner line**: `` `<pm> audit`: <N advisories (prod / dev)> | `audit signatures`: <pass/fail> | `osv-scanner`: <N> | runtime OpenSSL: <version> ``. References cite `GHSA-xxxx-xxxx-xxxx` and the CVE.

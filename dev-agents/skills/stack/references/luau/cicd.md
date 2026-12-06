@@ -129,6 +129,7 @@ jobs:
 - gitleaks on push for API keys and webhook URLs.
 - A scan for remote requires and dynamic code: `rg -n "require\(\s*[0-9]+|loadstring|getfenv|setfenv" src` failing the job on hits.
 - Open Cloud keys only in environment-scoped secrets, never in repository variables or logs.
+- Post-quantum gate: Lua mode asserts that the runtime image links OpenSSL 3.5 or newer; Roblox and Lune have nothing to gate in CI, so the check stays in review (`toolchain.md`).
 
 ## Dependabot / Renovate
 

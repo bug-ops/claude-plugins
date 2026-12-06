@@ -101,6 +101,7 @@ Target Rust 1.85+ for Edition 2024. Set `rust-version` in `[workspace.package]` 
 - [ ] Associated types vs generics decision documented
 - [ ] Sealed traits identified
 - [ ] Crate boundaries follow domain boundaries; feature flags are additive only
+- [ ] TLS and cryptography crates chosen with post-quantum providers and features, no `ring` ([toolchain.md](toolchain.md#post-quantum-cryptography))
 
 ## Tools
 

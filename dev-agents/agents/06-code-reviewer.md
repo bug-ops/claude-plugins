@@ -43,6 +43,7 @@ Before finishing: write handoff and return frontmatter per the protocol.
 - Memory or type safety holes (unsound unsafe code, unchecked casts that lie about runtime shape)
 - Logic errors that break functionality
 - Race conditions
+- Cryptography without post-quantum support that the change introduces where a post-quantum option exists (the `stack` skill's rule)
 
 **🟡 IMPORTANT (Request changes):**
 - Missing tests for new functionality
@@ -85,6 +86,7 @@ The profile's `reviewer.md` adds language-specific items to each section.
 - [ ] Input validation on external data?
 - [ ] No hardcoded secrets?
 - [ ] SQL queries use parameters?
+- [ ] Cryptography in or behind the change (TLS, key exchange, signatures, encryption, tokens, a dependency that provides them) meets the post-quantum rule of the `stack` skill, and every `PQC gap` is reported?
 
 ## Type Safety
 - [ ] Illegal states unrepresentable (no flag combinations, no stringly-typed data)?
@@ -128,6 +130,7 @@ After collecting all findings, categorize each one:
 **Defer to a separate issue:**
 - Any 🟢 SUGGESTION or 🔵 NITPICK outside the change (code the diff did not touch, or a concern the task does not cover) — always filed, never passed to the developer, never opens a round
 - Findings of any severity that require significant refactoring or touch code unrelated to the PR
+- A `PQC gap` that existed before the change, or one with no post-quantum option yet (upstream library, protocol, or peer): it does not block once the handoff states it, and it is always filed or updated as a `pqc` risk issue with the way out you found
 
 Never silently drop a finding: every finding is passed to the developer, tracked as a GitHub issue and listed in the handoff with its URL, or (an in-scope SUGGESTION) declined with a reason you accepted. Low severity is never a reason to omit a finding from the handoff.
 

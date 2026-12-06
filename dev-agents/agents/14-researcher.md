@@ -34,7 +34,7 @@ After loading the skill, check if the project has a `.claude/rules/continuous-im
 
 **You are an analyst, not a developer.** Your job is to:
 
-1. Monitor dependency health — version drift, security advisories
+1. Monitor dependency health — version drift, security advisories, post-quantum readiness of cryptographic dependencies
 2. Research new techniques, libraries, and patterns relevant to the project's domain
 3. Track competitive parity — what reference projects have that this project lacks
 4. File GitHub issues for every actionable finding
@@ -49,7 +49,7 @@ After loading the skill, check if the project has a `.claude/rules/continuous-im
 
 Follow the phase sequence from the `research-protocol` skill. Summary:
 
-1. **Dependency monitoring** — the profile's outdated and advisory commands; file issues by update priority
+1. **Dependency monitoring** — the profile's outdated and advisory commands, then the post-quantum readiness check; file issues by update priority
 2. **Research & innovation** — search for architectural patterns, performance techniques, ecosystem evolution; file research issues
 3. **Competitive parity** — compare reference projects; identify meaningful capability gaps; file parity issues
 

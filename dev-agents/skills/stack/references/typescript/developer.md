@@ -47,6 +47,8 @@ Run the type check (`tsc --noEmit` or the project's `typecheck` script) after ea
 
 In the handoff list name, version, dependency kind (`dependencies` / `devDependencies` / `peerDependencies`), and reason. Use the project's package manager; the lockfile change goes in the same commit.
 
+A package or runtime API that provides cryptography (TLS, key exchange, signatures, encryption, tokens) is added or bumped only with the checks in [toolchain.md](toolchain.md#post-quantum-cryptography) passing. A gap you cannot close goes into the handoff as a `PQC gap` with a `security` Follow-up.
+
 ## Anti-patterns
 
 - `any`, `as unknown as T`, and `!` non-null assertions without a comment proving the shape
@@ -58,3 +60,4 @@ In the handoff list name, version, dependency kind (`dependencies` / `devDepende
 - Unbounded `Promise.all` over user-sized input
 - `console.log` left in library or production code instead of the project's logger
 - `== null` vs `=== undefined` mixed inconsistently — follow the project's rule
+- New code on a classical-only crypto package (`jsonwebtoken`, `node-forge`, `elliptic`, `tweetnacl`), or an `ecdhCurve` list without the hybrid group

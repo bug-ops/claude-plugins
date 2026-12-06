@@ -4,7 +4,7 @@ Applies to research sessions inside a continuous-improvement cycle and to standa
 
 ## Delta Check on Unchanged HEAD
 
-Dependency and parity state does not accumulate untested surface the way code does. When HEAD is unchanged since the last session, run a delta check only: new advisories, new releases of key dependencies and reference projects, and new activity since the dates in `competitive-parity.md`. Do not widen scope or repeat earlier scans.
+Dependency and parity state does not accumulate untested surface the way code does. When HEAD is unchanged since the last session, run a delta check only: new advisories, new releases of key dependencies and reference projects, new activity since the dates in `competitive-parity.md`, and upstream progress on every open `pqc` issue. Do not widen scope or repeat earlier scans.
 
 ## Research & Innovation
 
@@ -72,6 +72,17 @@ Include in the issue:
 - Link to the advisory if security-related
 
 Monitor changelogs for breaking changes in key dependencies. When a key dep releases a major version, assess migration effort and file an appropriately prioritized issue.
+
+## Post-Quantum Readiness
+
+The post-quantum rule of the `stack` skill, applied to the dependency tree. It runs in every session; on an unchanged HEAD only steps 4 and 5 run.
+
+1. **Inventory** — list every direct and transitive dependency that provides cryptography (TLS stacks and their providers, key-exchange, signature, token, certificate, and encryption libraries) with its locked version and enabled features. The profile's `toolchain.md` section **Post-Quantum Cryptography** has the commands.
+2. **Classify** — for each one: post-quantum support present and enabled, present but not enabled (a feature flag, a provider, a runtime version), or absent. Take the answer from the changelog and docs of the locked version, not from memory.
+3. **Research the way out** for every dependency that is not "present and enabled": the version or feature that adds support, an alternative library or provider that has it, or the upstream tracking issue when nothing exists yet. Note the migration cost (breaking changes, version-floor raise, platform limits).
+4. **File or update** — one `pqc` issue per gap. Search first (`gh issue list --label pqc --state open`); when the gap is already filed, comment with what changed since the last check. The body states what and where, why post-quantum support is unavailable, the impact, and the findings of step 3 with links. Labels: priority, `security`, `pqc`. Priority is `P1` when key establishment or encryption is affected and `P2` for signatures and tokens, as in `security-audit`. The gap is filed also when no fix exists upstream.
+5. **Follow up** — for each open `pqc` issue, re-check the upstream tracking issue and the latest release. When support has shipped, comment with the upgrade path and say that the fix can now be applied. Never close the issue yourself: it closes with the change that removes the risk.
+6. Report the inventory size, the gaps, and the issue links in the handoff, also when there are none (`PQC gaps: none, N cryptographic dependencies checked`).
 
 ## Dependency Functionality Coverage
 

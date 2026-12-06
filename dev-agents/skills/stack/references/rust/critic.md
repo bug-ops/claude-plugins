@@ -30,6 +30,7 @@
 - What happens if this crate's API changes in the next major version?
 - Is the crate's MSRV compatible with the project's `rust-version`?
 - What transitive dependency version conflicts exist?
+- Which crates provide cryptography, and is post-quantum support enabled in each (`ring` in the tree, the `rustls` provider and features; [toolchain.md](toolchain.md#post-quantum-cryptography))?
 
 Investigation commands (read-only), beyond the dependency audit in `toolchain.md` (`cargo deny check`, `cargo audit`):
 

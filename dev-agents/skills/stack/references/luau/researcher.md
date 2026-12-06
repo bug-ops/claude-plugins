@@ -16,6 +16,8 @@ luarocks search <rock>                          # published versions on luarocks
 gh release list -R <owner>/<repo> -L 5          # tool and package releases (Rojo, luau-lsp, selene, StyLua, Lune, packages)
 ```
 
+Post-quantum readiness: the mode rules and commands in [toolchain.md](toolchain.md#post-quantum-cryptography); in Roblox mode the inventory is the external services and endpoints the experience depends on.
+
 Wally has no `outdated` command: compare each locked version with the registry index (`https://github.com/UpliftGames/wally-index`, one file per package) or the package page on wally.run. There is no advisory database for Wally, pesde, or LuaRocks — security signals come from the package repositories themselves.
 
 ## Sources
@@ -30,6 +32,7 @@ Wally has no `outdated` command: compare each locked version with the registry i
 | Toolchain | GitHub releases of Rojo, Rokit, luau-lsp, selene, StyLua, Lune, Wally, pesde |
 | Advisories | Package repositories' security issues and release notes; Roblox security announcements |
 | Lua language | lua.org release notes, LuaJIT repository |
+| Post-quantum support | OpenSSL release notes for the linked version, the changelogs of `lua-resty-openssl`, `luaossl`, and `luasec`, Lune release notes, Roblox platform announcements |
 
 ## Package Health Signals
 
@@ -47,6 +50,8 @@ Wally has no `outdated` command: compare each locked version with the registry i
 | Security fix in a locked package on a server path (persistence, networking, purchase handling) | Immediate (P0/P1) |
 | Malicious or compromised package or tool release | Immediate (P0) |
 | Roblox deprecation with an enforcement date that affects the project | Next PR before the date (P1/P2) |
+| Lua mode linked to OpenSSL below 3.5, a group list without `X25519MLKEM768`, or an endpoint the project depends on whose handshake stays classical | `pqc` issue (P1) |
+| Public-key scheme written in Luau, or classical-only signatures in Lua mode | `pqc` issue (P2) |
 | Package archived or superseded by its author | Backlog research issue (P2/P3), with the successor |
 | Toolchain major release (Rojo, luau-lsp, selene) with breaking changes | Backlog (P3) |
 | Duplicate versions of a package in the lockfile | Backlog (P3/P4) |

@@ -59,10 +59,11 @@ rg -n 'format!\(.*(SELECT|INSERT|UPDATE|DELETE|WHERE)' --type rust -i
 ## 5. Cryptography
 
 - **Weak algorithms** — grep for the crate names (`md5`, `sha1`, `des`, `rc4`).
-- **Vetted libraries** — `ring`, RustCrypto crates, `age`, `rustls`.
+- **Vetted libraries** — `aws-lc-rs`, RustCrypto crates, `age`, `rustls`. `ring` is vetted for classical algorithms only (see post-quantum readiness).
 - **Non-CSPRNG** — `rand::thread_rng()`/`rand::random()` for keys, tokens, nonces, or salts; require `OsRng` (`rand::rngs::OsRng`).
 - **Password KDF** — `argon2`, `bcrypt`, `scrypt` crates.
-- **Constant-time comparison** — `subtle::ConstantTimeEq`, `ring::constant_time`; `==` on MACs, tokens, or hashes is a finding.
+- **Constant-time comparison** — `subtle::ConstantTimeEq`, `aws_lc_rs::constant_time`; `==` on MACs, tokens, or hashes is a finding.
+- **Post-quantum readiness** — run both commands from [toolchain.md](toolchain.md#post-quantum-cryptography) on the lockfile with all features and targets. Findings: `ring` anywhere in the tree; `rustls` below 0.23.48, without `prefer-post-quantum`, or with a `ring` provider; `reqwest` below 0.13 or on `native-tls` in a macOS build; `openssl-sys` below 0.9.110 or a linked OpenSSL below 3.5; `rsa`, `p256`, `k256`, `ed25519-dalek`, `x25519-dalek`, or `jsonwebtoken` used for key establishment, signatures, or tokens with no post-quantum counterpart beside it. An `age` file encrypted only to X25519 recipients is a gap (passphrase recipients are symmetric and are not); check the `age` crate's changelog for hybrid recipients before naming the fix.
 
 ## 6. Authentication and Authorization
 
@@ -109,16 +110,18 @@ cargo tree -f "{p} {f}"        # inspect the dependency graph and features
 
 - `#![forbid(unsafe_code)]` on every crate that has no legitimate `unsafe`, on top of the workspace `unsafe_code = "deny"` ([baseline](init.md#lint-baseline)).
 - Clippy restriction lints on request-path crates: `unwrap_used`, `expect_used`, `indexing_slicing`, `arithmetic_side_effects`, `cast_possible_truncation`, `panic`, `todo`, `unimplemented`, `mem_forget`, `unreachable`.
+- `allow_attributes` and `allow_attributes_without_reason` at `deny` ([baseline](init.md#lint-baseline)), and no `#[allow]` or `#![allow]` over a restriction lint on request-path code: a silent suppression hides exactly the §7 findings.
 - Miri (`cargo +nightly miri test`) on modules containing `unsafe`; ThreadSanitizer/AddressSanitizer in CI for FFI-heavy crates.
 - A `cargo-fuzz` target for every parser of untrusted input, and `proptest` round-trip tests for encoders/decoders.
 - `cargo audit`/`cargo deny` in CI, with `Cargo.lock` committed.
+- `ring` banned under `[bans] deny` in `deny.toml` ([security.md](security.md#post-quantum-cryptography)), so a provider without post-quantum support cannot return unnoticed.
 
 ## Triage Mapping
 
 - Critical: a Critical RUSTSEC advisory on the request path.
-- High: `unsafe` UB, `unsafe` without `// SAFETY:`.
-- Medium: `unwrap`/`expect`/indexing panic-DoS on the request path.
+- High: `unsafe` UB, `unsafe` without `// SAFETY:`, TLS or key establishment through `ring` or another provider without post-quantum support.
+- Medium: `unwrap`/`expect`/indexing panic-DoS on the request path, classical-only signatures and tokens.
 
 **False positives**: `unsafe` in a vendored/vetted dependency, `unwrap` in tests or `main` startup, a `format!` query that only interpolates a compile-time constant, `md5`/`sha1` used for a non-security checksum.
 
-**Handoff scanner line**: `` `cargo audit`: <N advisories> | `cargo deny`: <pass/fail> ``. References cite `RUSTSEC-YYYY-NNNN`.
+**Handoff scanner line**: `` `cargo audit`: <N advisories> | `cargo deny`: <pass/fail> | `cargo tree -i ring`: <absent/present> ``. References cite `RUSTSEC-YYYY-NNNN`.
