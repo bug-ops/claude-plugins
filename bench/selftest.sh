@@ -41,6 +41,22 @@ BENCH_CONFIG_DIR=$fresh expect_fail "the probe needs --yes-spend" - "$HERE/run.s
 [[ $LAST_OUT == *"--yes-spend"* ]] || { echo "FAIL  the probe refusal does not mention --yes-spend"; FAILS=1; }
 if [[ -z $(find "$HERE/results" -newer "$T" 2>/dev/null) ]]; then echo "PASS  no results were created"; else echo "FAIL  results were created"; FAILS=1; fi
 
+# Claude Code 2.1.337+ lists its built-in plugins in every config dir; a stub keeps the listing fixed.
+plugin_list_case() { # <name> <expect_ok|expect_fail> <plugin list json>
+  local label=$1 expect=$2 dir
+  dir=$(mktemp -d "$T/stub.XXXXXX")
+  printf '%s\n' "$3" >"$dir/list.json"
+  printf '#!/usr/bin/env bash\ncat "%s"\n' "$dir/list.json" >"$dir/claude"
+  chmod +x "$dir/claude"
+  if [[ $expect == expect_ok ]]; then
+    expect_ok "$label" env PATH="$dir:$PATH" BENCH_CONFIG_DIR="$fresh" "$HERE/run.sh" --check
+  else
+    expect_fail "$label" "$fresh/.dev-agents-bench" env PATH="$dir:$PATH" BENCH_CONFIG_DIR="$fresh" "$HERE/run.sh" --check
+  fi
+}
+plugin_list_case "check ignores built-in plugins" expect_ok '[{"id":"cc-plugin-privacy@builtin","scope":"user","enabled":true}]'
+plugin_list_case "check refuses an installed plugin" expect_fail '[{"id":"cc-plugin-privacy@builtin"},{"id":"dev-agents@claude-dev-agents"}]'
+
 hidden_case() { # <name> <expected> <line appended to the fixed source, or empty>
   local label=$1 expected=$2 hook=$3
   if (
