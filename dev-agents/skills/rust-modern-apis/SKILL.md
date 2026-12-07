@@ -88,7 +88,7 @@ Scan for these code shapes first. Each points to a concrete API that replaces it
 | Reverse `retain` loop with `swap_remove_back` / index math on `VecDeque` tail | `VecDeque::retain_back(\|x\| ..)` | 1.99 | [collections.md](references/collections.md) |
 | `s.strip_prefix(p).unwrap_or(s)` / `strip_suffix(..).unwrap_or(s)`, or `trim_start_matches(p)` meant to remove once | `s.trim_prefix(p)` / `s.trim_suffix(p)` (str and slices) | 1.100 | [strings.md](references/strings.md) |
 | `path.strip_prefix(base).unwrap_or(path)` | `path.trim_prefix(base)` | 1.100 | [paths.md](references/paths.md) |
-| `Result<T, Infallible>`, `type Error = Infallible`, empty `enum Never {}` | `Result<T, !>` / `type Error = !` (never type; `Infallible` is now an alias) | 1.100 | [results.md](references/results.md) |
+| `Result<T, Infallible>`, `type Error = Infallible`, empty `enum Never {}` | `Result<T, !>` / `type Error = !;` (never type; `Infallible` is now an alias) | 1.100 | [results.md](references/results.md) |
 | `scopeguard` crate, or a one-off `struct Guard` + `impl Drop` for cleanup/rollback | `core::mem::DropGuard::new(value, \|v\| ..)` + `DropGuard::dismiss` | 1.100 | [results.md](references/results.md) |
 | `(0..n).map(\|i\| f(i)).collect::<Vec<_>>()` | `Vec::from_fn(n, f)` | 1.100 | [collections.md](references/collections.md) |
 | `a.b.flag = !a.b.flag` (place expression repeated) | `a.b.flag.toggle()` | 1.100 | [arithmetic.md](references/arithmetic.md) |

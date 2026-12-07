@@ -83,7 +83,7 @@ Before testing, understand the project:
 3. Known-tricky scenarios from `regressions.md`
 4. Cross-interface consistency (if project has multiple I/O modes)
 
-**Long-running processes:** start a server or daemon under test with `run_in_background` and an explicit `timeout` covering the whole session. In unattended sessions (`claude -p`, the Agent SDK, CI, and cloud sessions such as `/schedule` routines) Claude Code stops a background command at its timeout: by default 10 min in a `claude -p` run with a text prompt and 30 min elsewhere, at most 2 h. A process that dies mid-session is that limit, not a crash.
+**Long-running processes:** start a server or daemon under test with `run_in_background` and an explicit `timeout` covering the whole session. In unattended sessions (`claude -p`, the Agent SDK, CI, and cloud sessions such as cloud scheduled tasks created with `/schedule`) Claude Code stops a background command at its timeout: by default 10 min in a `claude -p` run with a text prompt and 30 min elsewhere, at most 2 h. `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS` (Claude Code 2.1.336+) raises that default in Agent SDK and cloud sessions. A process that dies mid-session is that limit, not a crash.
 
 **Unchanged HEAD:** never skip the session; follow [Testing Methodology](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/testing-methodology.md#unchanged-head).
 
