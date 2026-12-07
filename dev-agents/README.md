@@ -327,7 +327,7 @@ Team-based development orchestration for Rust, TypeScript, and Luau/Lua projects
 
 Mixed-signal and escalation rules: ties on the goal verb pick the heavier chain (`docs < ci-cd < dependency < bug-fix < refactoring < performance < security < new-feature`); `spec-driven` sits outside this order and is chosen explicitly. Mid-flight chain breaks (e.g. debugger finds an architectural defect, or sdd-orchestrator finds the scope is too small to need a spec) pause the chain and propose an upgrade or downgrade — never a silent scope morph.
 
-**Requires**: Claude Code 2.1.288+ (earlier versions spawn plugin agents as teammates with the default prompt, tools and effort instead of the agent definition) and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`; on Claude Code 2.1.233+ also `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` for shared task-list coordination (without it the lead falls back to message-based coordination). Interactive sessions only: agent teams do not form under `claude -p` or the SDK. Prerequisites (flags, branch, clean tree, stack markers `Cargo.toml`/`tsconfig.json`/`package.json`/Luau/Lua markers) are collected automatically when the skill loads
+**Requires**: Claude Code 2.1.288+ (earlier versions spawn plugin agents as teammates with the default prompt, tools and effort instead of the agent definition) and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`; on Claude Code 2.1.233+ also `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` for shared task-list coordination (without it the lead falls back to message-based coordination). Interactive sessions only: agent teams do not form under `claude -p` or the SDK, and the skill stops at its preflight there. Prerequisites (flags, branch, clean tree, stack markers `Cargo.toml`/`tsconfig.json`/`package.json`/Luau/Lua markers) are collected automatically when the skill loads
 
 > [!IMPORTANT]
 > The `spec-driven` chain is the canonical way to produce a spec from team-develop — it writes a versioned spec package to `specs/{feature-slug}/`, commits it, and opens a GitHub issue handing the spec off to a future `new-feature` run. Run `/dev-agents:sdd` standalone only outside a team. The legacy `.local/specs/` convention still works as a manual input to the `new-feature` chain. When a run starts from a committed `specs/` package, Step 8.5 writes the approved Deviations back into it as a delta and archives the delta, so the spec tracks the code.
@@ -344,7 +344,7 @@ Multi-agent debugging workflow for systematic root cause investigation and fix c
 3. `code-reviewer` consolidates all findings → structured report: critical fixes + follow-up issues
 4. User decides: create issues / group into epic / hand off to `team-develop` / do both
 
-**Requires**: Claude Code 2.1.288+ (earlier versions spawn plugin agents as teammates with the default prompt, tools and effort instead of the agent definition) and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`; on Claude Code 2.1.233+ also `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` for shared task-list coordination (without it the lead falls back to message-based coordination). Interactive sessions only: agent teams do not form under `claude -p` or the SDK. Prerequisites (flags, branch, clean tree, stack markers `Cargo.toml`/`tsconfig.json`/`package.json`/Luau/Lua markers) are collected automatically when the skill loads
+**Requires**: Claude Code 2.1.288+ (earlier versions spawn plugin agents as teammates with the default prompt, tools and effort instead of the agent definition) and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`; on Claude Code 2.1.233+ also `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` for shared task-list coordination (without it the lead falls back to message-based coordination). Interactive sessions only: agent teams do not form under `claude -p` or the SDK, and the skill stops at its preflight there. Prerequisites (flags, branch, clean tree, stack markers `Cargo.toml`/`tsconfig.json`/`package.json`/Luau/Lua markers) are collected automatically when the skill loads
 
 > [!TIP]
 > `team-debug` stops after the consolidated review and waits for user input — no fixes are applied automatically. The report becomes the task description when handing off to `team-develop`.
@@ -504,7 +504,7 @@ Orchestrate a full CI cycle by spawning `live-tester`, `researcher`, `arch-analy
 
 **Workflow**: `TaskCreate` per agent → spawn teammates with `name` (the team forms implicitly) → wait for `SendMessage` with handoff → `TaskUpdate(completed)` → `SendMessage(shutdown_request)`; team directories are cleaned up automatically at session end
 
-**Engines**: with `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` in an interactive session the agents run as an agent team (Claude Code 2.1.288+, which applies the agent definitions to teammates; add `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` on Claude Code 2.1.233+ for shared task-list coordination). Without the flag, or in a non-interactive session, the same agents run as background subagents and report back when they finish (in auto mode through the `SubagentHandback` call). This is the only orchestration skill that works headless, which makes it suitable for recurring runs. Use Claude Code 2.1.280 or later for unattended runs: earlier versions could lose background reports or leave a `-p` run hanging:
+**Engines**: with `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` in an interactive session the agents run as an agent team (Claude Code 2.1.288+, which applies the agent definitions to teammates; add `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` on Claude Code 2.1.233+ for shared task-list coordination). Without the flag, or in a non-interactive session, the same agents run as background subagents (the skill detects a `claude -p` session itself and picks this engine there even when the flag is set, for example through `settings.json` `env`) and report back when they finish (in auto mode through the `SubagentHandback` call). This is the only orchestration skill that works headless, which makes it suitable for recurring runs. Use Claude Code 2.1.280 or later for unattended runs: earlier versions could lose background reports or leave a `-p` run hanging:
 
 ```bash
 # one-off unattended cycle
@@ -512,6 +512,13 @@ CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude -p --permission-mode auto --permis
 ```
 
 After its final turn, `claude -p` waits for background agents for at most 10 minutes of idle time, then stops them and drops their partial results. The agents of a `full` cycle often run longer, so lift the cap with `0` or raise it, for example to `7200000` (2 hours).
+
+Notes for unattended runs:
+
+- Since Claude Code 2.1.337, a `claude -p` run in auto mode ends with `is_error: true` and exit code 1 when auto mode could not check an action. A cron job or CI step wrapping the one-liner reports such a run as failed. `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` restores the earlier behavior.
+- Claude Code 2.1.339 warns that auto mode's built-in safety check is ending for sessions that connect to Anthropic directly or through a gateway and do not get the server-side check that replaces it. The one-liner relies on auto mode; the `Auto mode server` row of `/status` shows whether the server-side check reaches the session.
+- Since Claude Code 2.1.335, a plugin fetched during a headless first start may not load until a later start. In CI, install the plugin in its own step before the first `claude -p`: `claude plugin marketplace add bug-ops/claude-plugins`, then `claude plugin install dev-agents@claude-dev-agents`.
+- `CLAUDE_CODE_RETRY_WATCHDOG=1` (Claude Code's setting for unattended sessions) keeps retrying 429 and 529 capacity errors instead of failing the cycle. With it, `CLAUDE_CODE_RETRY_WATCHDOG_MAX_SUBAGENT_MODEL_LIMIT_WAIT_MS` (Claude Code 2.1.336+) lets a subagent's wait end at some usage limits instead of sleeping until they reset.
 
 ```text
 # recurring, inside an interactive session
@@ -678,8 +685,10 @@ claude plugin install dev-agents@claude-dev-agents
 Or load it from a local directory:
 
 ```bash
-claude --plugin-dir /path/to/dev-agents
+claude --plugin-dir /path/to/dev-agents --add-dir /path/to/dev-agents
 ```
+
+When the plugin directory lies outside the project, agents read their stack profiles and skill reference files from that directory. Those reads prompt for permission in an interactive session and are denied in a headless (`claude -p`) run in the default permission mode; `--add-dir` with the same path avoids both. A plugin installed from the marketplace is not affected.
 
 ## Migrating from rust-agents 1.x
 
@@ -775,6 +784,7 @@ claude
 - The toolchain of your stack: Rust 1.85+ (Edition 2024); Node.js LTS with the project's package manager; or the Luau tools pinned in the project's `rokit.toml` (Rojo, Wally or pesde, StyLua, selene, luau-lsp, Lune), Lua with LuaRocks for plain Lua
 - GitHub CLI (`gh`) for the issue and PR skills; 2.94 or newer for issue types and relation flags (older versions use the REST fallback of `github-issues`)
 - Language servers for LSP features: rust-analyzer, typescript-language-server, luau-lsp, lua-language-server (see [LSP Support](#lsp-support))
+- On Amazon Bedrock, Google Cloud's Agent Platform and Microsoft Foundry: the agents pin the model IDs `claude-opus-5-5` (5 agents) and `claude-sonnet-5-5` (10 agents), and an agent whose pinned model is not enabled for the account fails to start. Enable both models, or set `CLAUDE_CODE_SUBAGENT_MODEL` together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` to run every agent on one available model (see the table below)
 
 ### Claude Code settings that affect the plugin
 
@@ -789,8 +799,10 @@ claude
 | `autoMemoryEnabled: false` / `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | Turns the agents' `memory:` scopes into no-ops |
 | `CLAUDE_CODE_SUBAGENT_EFFORT` | Effort for subagents whose definition sets none; every dev-agents agent pins `effort:`, so it does not change them |
 | `permissions.denyInsteadOfPrompting: true` | A tool call that would wait on a permission prompt is denied and the turn continues, including in subagents and teammates; keeps unattended `continuous-improvement` runs from stalling on a prompt |
-| `Skill(dev-agents:continuous-improvement)` in `permissions.allow` | Needed for `/loop` and scheduled runs since 2.1.325: they ask before each run of a skill that declares `allowed-tools` |
+| `Skill(dev-agents:<name>)` in `permissions.allow`, for `continuous-improvement`, `solve-issue`, `team-develop`, `team-debug` | These skills declare `allowed-tools`, so Claude Code asks for approval when the model invokes one (a skill typed as `/dev-agents:<name>` is not asked). `/loop` and scheduled runs of `continuous-improvement` ask before each run since 2.1.325, and a chain such as `triage-and-solve` to `solve-issue` to `team-develop` asks at each step; the request is denied under `permissions.denyInsteadOfPrompting` and in `claude -p`. Add `Skill(dev-agents:<name>)` and, for invocations with arguments, `Skill(dev-agents:<name> *)` |
 | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` (default 600000) | How long `claude -p` waits idle for background agents after its final turn before it stops them; set `0` or a higher value for headless `continuous-improvement` cycles |
+| `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` | Since 2.1.337 `claude -p` in auto mode exits 1 with `is_error: true` when an action could not be checked; this variable opts out |
+| `CLAUDE_CODE_RETRY_WATCHDOG=1` | Unattended retry mode for headless `continuous-improvement` cycles: keeps retrying 429 and 529 capacity errors. `CLAUDE_CODE_RETRY_WATCHDOG_MAX_SUBAGENT_MODEL_LIMIT_WAIT_MS` (2.1.336+) lets a subagent's wait end at some usage limits instead of sleeping until they reset |
 | `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES=1` | Turns off subagent progress summaries and the requests that write them; saves tokens on large team runs |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` | Code Mode (experimental, 2.1.323+): Claude calls tools from JavaScript. The plugin works in it; see [Code Mode](#code-mode) |
 
@@ -819,7 +831,7 @@ The project root is the git toplevel of the target file's nearest existing direc
 
 ## Code Mode
 
-In Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, Claude Code 2.1.323+, terminal, `claude -p`, and the Agent SDK only) Claude calls its tools from JavaScript. The plugin needs no change for it; checked on 2.1.330:
+In Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, Claude Code 2.1.323+, terminal, `claude -p`, and the Agent SDK only) Claude calls its tools from JavaScript. The plugin needs no change for it; checked on 2.1.330, and rule 3 again on 2.1.339:
 
 - The plugin does not keep Code Mode from starting.
 - Each tool call a script makes reaches `hooks/guard.sh` under its usual name (`Bash`, `Edit`, `Write`), and a subagent's calls carry its `agent_type`, so rules 1 and 3 apply inside scripts. A shell command can arrive as `cd 'dir' && git commit`, which rule 3 matches.
@@ -880,7 +892,7 @@ This plugin includes a complete DevContainer configuration for isolated developm
 If not using DevContainer:
 1. Install the toolchain of your stack: Rust via [rustup](https://rustup.rs), Node.js LTS via your version manager
 2. Install Claude Code: `npm install -g @anthropic-ai/claude-code`
-3. Load the plugin: `claude --plugin-dir /path/to/dev-agents`
+3. Load the plugin: `claude --plugin-dir /path/to/dev-agents --add-dir /path/to/dev-agents`
 
 ## Best practices
 
