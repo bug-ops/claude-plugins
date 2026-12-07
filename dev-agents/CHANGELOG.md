@@ -9,16 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `rust-modern-apis`: the never-type row had a `!` directly before a backtick, which made `claude plugin validate` drop the `Runs` list of the whole plugin.
-- `team-develop` and `team-debug` stop at preflight in a non-interactive session (`claude -p`, Agent SDK) even when the agent teams flag is set in `settings.json`; `continuous-improvement` picks the subagents engine there.
-- `agent-handoff`: the report falls back to `SendMessage(to: "main")` when no team formed and `team-lead` is not reachable.
-- `bench`: `--check` ignores Claude Code's built-in plugins, which 2.1.337+ lists in every config dir, so the bench and its selftest run again.
+- `rust-modern-apis`: the never-type row had a `!` directly before a backtick, which made `claude plugin validate` drop the `Runs` list of the whole plugin. (#101)
+- `team-develop` and `team-debug` stop at preflight in a non-interactive session (`claude -p`, Agent SDK) even when the agent teams flag is set in `settings.json`; `continuous-improvement` picks the subagents engine there. (#101)
+- `agent-handoff`: the report falls back to `SendMessage(to: "main")` when no team formed and `team-lead` is not reachable. (#101)
+- `bench`: `--check` ignores Claude Code's built-in plugins, which 2.1.337+ lists in every config dir, so the bench and its selftest run again. (#101)
 
 ### Changed
 
-- `live-testing`: "cloud scheduled tasks" replaces "routines", and `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS` is named for background-command limits in Agent SDK and cloud sessions.
-- CI validates with Claude Code 2.1.339 and fails when `claude plugin validate` cannot list what the plugin runs.
-- README: `--add-dir` for a `--plugin-dir` outside the project, allow rules for model-invoked orchestration skills, unattended-run notes for Claude Code 2.1.335-2.1.339, and the pinned-model requirement on third-party providers.
+- `live-testing`: "cloud scheduled tasks" replaces "routines", and `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS` is named for background-command limits in Agent SDK and cloud sessions. (#101)
+- CI validates with Claude Code 2.1.339 and fails when `claude plugin validate` cannot list what the plugin runs. (#101)
+- README: `--add-dir` for a `--plugin-dir` outside the project, allow rules for model-invoked orchestration skills, unattended-run notes for Claude Code 2.1.335-2.1.339, and the pinned-model requirement on third-party providers. (#101)
 
 ## [3.3.0] - 2026-12-06
 
