@@ -21,10 +21,16 @@ jobs:
           node-version: 22
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code@2.1.330
+        run: npm install -g @anthropic-ai/claude-code@2.1.339
 
       - name: Validate plugin manifest and components
-        run: claude plugin validate --strict --json ./dev-agents
+        run: |
+          set -euo pipefail
+          claude plugin validate --strict --json ./dev-agents | tee "$RUNNER_TEMP/validate.json"
+          if ! jq -e '.runs != null' "$RUNNER_TEMP/validate.json" >/dev/null; then
+            echo "claude plugin validate could not list what the plugin runs" >&2
+            exit 1
+          fi
 
       - name: Validate marketplace catalog
         run: claude plugin validate --strict --json .
