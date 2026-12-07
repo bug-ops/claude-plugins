@@ -19,6 +19,7 @@ You act as **team lead**. Coordinate specialist agents to implement the task.
 
 - Agent teams flag: !`printenv CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS || echo unset`
 - Task tools flag: !`printenv CLAUDE_CODE_ENABLE_TODO_TOOLS || echo unset`
+- Session kind: !`printenv CLAUDE_CODE_ENTRYPOINT || echo unknown`
 - Current branch: !`git branch --show-current 2>/dev/null || echo not-a-git-repo`
 - Uncommitted changes: !`git status --porcelain 2>/dev/null | wc -l | tr -d ' '`
 - Cargo.toml: !`test -f Cargo.toml && echo present || echo missing`
@@ -29,13 +30,14 @@ You act as **team lead**. Coordinate specialist agents to implement the task.
 Check the values above before spawning anything. STOP and tell the user when:
 
 1. Agent teams flag is not `1` — without agent teams, `Agent()` calls spawn background subagents (Claude Code 2.1.232+ default), teammates never form, and every WAIT step below stalls
-2. Current branch is `main`/`master` — create a feature branch first
-3. Uncommitted changes is not `0` — the working tree must be clean (a `task-loop` resume may carry `progress.json` and the `in_progress` task's files: list them to the user and continue)
-4. Cargo.toml, tsconfig.json, package.json, and the Luau/Lua markers are all `missing` — no supported stack (monorepo with manifests only in subdirectories: ask the user which stack to pass)
+2. Session kind starts with `sdk` (`claude -p` reports `sdk-cli`) — a non-interactive session, where agent teams never form: a named spawn runs as an ordinary subagent and cannot reach `team-lead`
+3. Current branch is `main`/`master` — create a feature branch first
+4. Uncommitted changes is not `0` — the working tree must be clean (a `task-loop` resume may carry `progress.json` and the `in_progress` task's files: list them to the user and continue)
+5. Cargo.toml, tsconfig.json, package.json, and the Luau/Lua markers are all `missing` — no supported stack (monorepo with manifests only in subdirectories: ask the user which stack to pass)
 
 **Stack**: derive `{stack}` from the markers — `Cargo.toml` → `rust`; `tsconfig.json` or `package.json` → `typescript`; Luau/Lua markers → `luau`; several → all of them, comma-separated (`rust,typescript`; a roblox-ts project is `typescript,luau`). Narrow it when the task clearly touches one language only. State it next to the detected chain in Step 0; every spawn prompt carries it (see the Spawn Template), so teammates skip their own detection.
 
-Agent teams never form in non-interactive sessions (`claude -p`, SDK): a named spawn there runs as an ordinary subagent. Do not run this skill headless.
+Agent teams never form in non-interactive sessions (`claude -p`, SDK): a named spawn there runs as an ordinary subagent. Do not run this skill headless. The session kind comes from an undocumented variable, so any other value, `unknown` included, does not prove the session is interactive.
 
 > For complex features that need a written spec before any code: pick the `spec-driven` chain in Step 0 — team-develop runs the SDD pipeline end-to-end (architect → critic → sdd-orchestrator → reviewer → follow-up issue) and produces a versioned spec under `specs/{feature-slug}/`. Run `/dev-agents:sdd` standalone only when you want SDD outside of a team. Existing spec sources, in order: a committed package under `specs/`, a `## Specification` section in the issue body (continuous-improvement findings), a local draft under `.local/specs/` (gitignored, this machine only). In `new-feature`, Step 3 passes the matching one to every agent; in the reduced chains an issue-body spec reaches every agent with the task text.
 

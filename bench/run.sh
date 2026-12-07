@@ -80,8 +80,9 @@ check_config() {
     jq -e '[has("hooks"), has("enabledPlugins"), has("mcpServers")] | any | not' "$CFG/settings.json" >/dev/null ||
       die "$CFG/settings.json defines hooks, enabledPlugins, or mcpServers"
   fi
-  CLAUDE_CONFIG_DIR=$CFG claude plugin list --json | jq -e 'type == "array" and length == 0' >/dev/null ||
-    die "plugins are installed in $CFG; the bench config dir must have none"
+  CLAUDE_CONFIG_DIR=$CFG claude plugin list --json |
+    jq -e 'type == "array" and all(.[]; (.id // "") | endswith("@builtin"))' >/dev/null ||
+    die "plugins are installed in $CFG; the bench config dir must have none besides Claude Code's built-in ones"
 }
 
 require_auth() {
