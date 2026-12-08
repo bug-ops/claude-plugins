@@ -9,18 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `python` stack profile: toolchain, per-role rules, audit checklists, CI/CD, release, and init references for uv, Poetry, PDM, Pipenv, Hatch, and pip projects.
-- Python type safety: the configured checker (basedpyright, pyright, mypy, ty, or pyrefly) is a gate of the same rank as the tests; a project without one gets a touched-files type check and a finding.
-- Python language server through `scripts/python-lsp.sh`: the server of the configured checker (basedpyright, pyright, ty, or pyrefly) runs against the project's virtual environment; `DEV_AGENTS_PYTHON_LSP` overrides the choice.
-- Language-server rule for every agent (`stack/SKILL.md` §7) and a `Language Server` section in the `rust`, `typescript`, `python`, and `luau` `toolchain.md`.
-- Stack detection, orchestration preflights, and `init-project` recognize Python projects (`pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile`); the scaffolded `verify` skill runs the type check before each commit.
-- Guard hook rule 4 checks PyPI names in `uv add`, `uv pip install`, `uv tool install`, `pip install`, `python -m pip install`, `poetry add`, `pdm add`, `pipenv install`, and `pipx install`, and warns on requirements added by hand to `pyproject.toml` and requirements files.
-- Devcontainer: uv, basedpyright, and ruff.
+- `python` stack profile: toolchain, per-role rules, audit checklists, CI/CD, release, and init references for uv, Poetry, PDM, Pipenv, Hatch, and pip projects. (#102)
+- Python type safety: the configured checker (basedpyright, pyright, mypy, ty, or pyrefly) is a gate of the same rank as the tests; a project without one gets a touched-files type check and a finding. (#102)
+- Python language server through `scripts/python-lsp.sh`: the server of the configured checker (basedpyright, pyright, ty, or pyrefly) runs against the project's virtual environment; `DEV_AGENTS_PYTHON_LSP` overrides the choice. (#102)
+- Language-server rule for every agent (`stack/SKILL.md` §7) and a `Language Server` section in the `rust`, `typescript`, `python`, and `luau` `toolchain.md`. (#102)
+- Stack detection, orchestration preflights, and `init-project` recognize Python projects (`pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile`); the scaffolded `verify` skill runs the type check before each commit. (#102)
+- Guard hook rule 4 checks PyPI names in `uv add`, `uv pip install`, `uv tool install`, `pip install`, `python -m pip install`, `poetry add`, `pdm add`, `pipenv install`, and `pipx install`, and warns on requirements added by hand to `pyproject.toml` and requirements files. (#102)
+- Devcontainer: uv, basedpyright, and ruff. (#102)
 
 ### Changed
 
-- Agent and skill descriptions name Python next to Rust, TypeScript, and Luau/Lua.
-- `plugin.json`: `pypi.org` and `pypistats.org` join `network.hosts` for the guard hook's lookups.
+- Agent and skill descriptions name Python next to Rust, TypeScript, and Luau/Lua. (#102)
+- `plugin.json`: `pypi.org` and `pypistats.org` join `network.hosts` for the guard hook's lookups. (#102)
 
 ## [3.3.1] - 2026-12-07
 
