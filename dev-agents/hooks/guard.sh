@@ -11,10 +11,12 @@
 #   2. While <root>/.local/protected-tests exists, nobody may edit the dedicated test files it
 #      lists (one root-relative path per line), and no dev-agents role may edit the marker itself.
 #   3. A resolved dev-agents role may not run `git commit` or `git push` (only the lead commits).
-#   4. `cargo add`, `npm|pnpm|yarn|bun add|install|i`, and `wally|pesde add` of a plain registry
+#   4. `cargo add`, `npm|pnpm|yarn|bun add|install|i`, `wally|pesde add`, and the Python installs
+#      (`uv add`, `uv pip|tool install`, `pip install`, `python -m pip install`, `poetry|pdm add`,
+#      `pipenv|pipx install`, also behind `uv|poetry|pdm|pipenv|hatch run`) of a plain registry
 #      name are denied when the package does not exist in its registry (slopsquatting guard).
-#      An existing crates.io or npm package younger than DEV_AGENTS_DEP_MIN_AGE_DAYS (30) or with
-#      fewer than DEV_AGENTS_DEP_MIN_DOWNLOADS (100) recent downloads only warns. Hand-edited
+#      An existing crates.io, npm, or PyPI package younger than DEV_AGENTS_DEP_MIN_AGE_DAYS (30) or
+#      with fewer than DEV_AGENTS_DEP_MIN_DOWNLOADS (100) recent downloads only warns. Hand-edited
 #      manifests only produce warnings. Network errors allow with a warning.
 #
 # Rules 3 and 4 read the command through a small shell tokenizer (quotes, heredocs, `$(...)`,
@@ -45,7 +47,6 @@
 LC_ALL=C
 KNOWN_ROLES=" architect developer testing-engineer performance-engineer security-maintenance code-reviewer cicd-devops debugger critic sdd-orchestrator live-tester tech-writer researcher arch-analyst security-analyst "
 READ_ONLY_ROLES=" critic code-reviewer arch-analyst security-analyst researcher live-tester "
-MANIFESTS=" Cargo.toml package.json wally.toml pesde.toml "
 MAX_DEP_CHECKS=5
 MAX_TOKENIZE_BYTES=32768
 LOOKUP_BUDGET_SECONDS=15
@@ -253,9 +254,13 @@ valid_name() {
     cargo) [[ $2 =~ ^[A-Za-z0-9_-]+$ ]] ;;
     npm) [[ $2 =~ ^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$ && $2 != *..* && $2 != *.tgz && $2 != *.tar && $2 != *.tar.gz && $2 != *.zip ]] ;;
     wally | pesde) [[ $2 =~ ^[a-z0-9_-]+/[a-z0-9_-]+$ ]] ;;
+    pypi) [[ $2 =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$ && $2 != *.whl && $2 != *.zip && $2 != *.tar.gz && $2 != *.tar.bz2 && $2 != *.egg ]] ;;
     *) return 1 ;;
   esac
 }
+
+# PEP 503 form of a project name, as the PyPI and pypistats URLs expect it.
+pypi_normalize() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[._-]+/-/g'; }
 
 manifest_registry() {
   case $1 in
@@ -263,34 +268,62 @@ manifest_registry() {
     package.json) echo npm ;;
     wally.toml) echo wally ;;
     pesde.toml) echo pesde ;;
+    pyproject.toml | requirements*.txt | requirements*.in) echo pypi ;;
   esac
 }
 
+# PEP 508 requirement strings: quoted with a version specifier or extras (pyproject.toml arrays),
+# or a whole line of a requirements file. Bare quoted names are skipped: keyword and lint-rule
+# arrays look the same.
+py_req_quoted='"([A-Za-z0-9][A-Za-z0-9._-]*)[[:space:]]*(\[[^]"]*\])?[[:space:]]*((==|>=|<=|~=|!=|<|>)[^"]*)?"'
+py_req_line='^[[:space:]]*([A-Za-z0-9][A-Za-z0-9._-]*)[[:space:]]*(\[[^]]*\])?[[:space:]]*((==|>=|<=|~=|!=|<|>)[^#]*)?(;[^#]*)?(\\)?[[:space:]]*(#.*)?$'
+
+# Prints the PyPI names a changed manifest line adds, one per line.
+pypi_manifest_names() {
+  local base=$1 rest=$2
+  if [[ $base != pyproject.toml ]]; then
+    [[ $rest =~ $py_req_line ]] && echo "${BASH_REMATCH[1]}"
+    return 0
+  fi
+  while [[ $rest =~ $py_req_quoted ]]; do
+    [[ -n ${BASH_REMATCH[2]}${BASH_REMATCH[3]} ]] && echo "${BASH_REMATCH[1]}"
+    rest=${rest#*"${BASH_REMATCH[0]}"}
+  done
+}
+
 warn_manifest_edit() {
-  local target=$1 root=$2 base kind old new line name value checked=0
+  local target=$1 root=$2 base kind old new line name names value checked=0
   base=$(basename "$target")
-  [[ $MANIFESTS == *" $base "* ]] || return 0
   kind=$(manifest_registry "$base")
-  has_alt_registry "$kind" "$root" && return 0
+  [[ -n $kind ]] || return 0
+  has_alt_registry "$kind" "$root" "$(dirname "$target")" && return 0
   old=$(field '.tool_input.old_string')
   [[ -z $old && -f $target ]] && old=$(<"$target")
   new=$(field '.tool_input.new_string // .tool_input.content')
+  [[ $kind == pypi ]] && grep -qE '^[[:space:]]*(-i|-f|--index-url|--extra-index-url|--find-links|--no-index)([[:space:]=]|$)' <<<"$new" && return 0
   while IFS= read -r line; do
-    [[ $line =~ $dep_key_regex ]] || continue
-    name=${BASH_REMATCH[1]}
-    value=${BASH_REMATCH[2]}
-    [[ $non_dep_keys == *" $name "* ]] && continue
-    [[ $value == '{' && $kind == npm ]] && continue
-    [[ $line =~ (path|git|workspace|registry)[[:space:]]*= ]] && continue
-    grep -qxF -- "$line" <<<"$old" && continue
-    [[ $name == @* ]] && continue
-    valid_name "$kind" "$name" || continue
-    checked=$((checked + 1))
-    ((checked > MAX_DEP_CHECKS)) && break
-    registry_lookup "$kind" "$name"
-    if [[ $REG_STATUS == missing ]]; then
-      warnings+="Dependency '$name' added to $base was not found in the $kind registry; verify the name before keeping it. "
+    if [[ $kind == pypi ]]; then
+      names=$(pypi_manifest_names "$base" "$line")
+    else
+      [[ $line =~ $dep_key_regex ]] || continue
+      names=${BASH_REMATCH[1]}
+      value=${BASH_REMATCH[2]}
+      [[ $non_dep_keys == *" $names "* ]] && continue
+      [[ $value == '{' && $kind == npm ]] && continue
+      [[ $line =~ (path|git|workspace|registry)[[:space:]]*= ]] && continue
+      [[ $names == @* ]] && continue
     fi
+    [[ -n $names ]] || continue
+    grep -qxF -- "$line" <<<"$old" && continue
+    while IFS= read -r name; do
+      valid_name "$kind" "$name" || continue
+      checked=$((checked + 1))
+      ((checked > MAX_DEP_CHECKS)) && break 2
+      registry_lookup "$kind" "$name"
+      if [[ $REG_STATUS == missing ]]; then
+        warnings+="Dependency '$name' added to $base was not found in the $kind registry; verify the name before keeping it. "
+      fi
+    done <<<"$names"
   done <<<"$new"
 }
 
@@ -316,6 +349,7 @@ registry_lookup() {
     npm) url="https://registry.npmjs.org/$name" ;;
     wally) url="https://api.wally.run/v1/package-metadata/$name" ;;
     pesde) url="https://registry.pesde.dev/v0/packages/${name//\//%2F}/latest/any" ;;
+    pypi) url="https://pypi.org/pypi/$(pypi_normalize "$name")/json" ;;
     *) return 0 ;;
   esac
   http_get "$url" || return 0
@@ -331,7 +365,7 @@ registry_lookup() {
 
 # Warns only on positive evidence: a missing field in a 200 response never warns.
 registry_maturity() {
-  local kind=$1 name=$2 created dl="" window min_age min_dl age unverified=0
+  local kind=$1 name=$2 created dl="" dl_url="" dl_filter="" window min_age min_dl age unverified=0
   case $kind in
     cargo)
       created=$(jq -r '.crate.created_at // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null)
@@ -339,19 +373,26 @@ registry_maturity() {
       window="the last 90 days (crates.io)" ;;
     npm)
       created=$(jq -r '.time.created // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null)
-      rm -f "$HTTP_BODY"
-      window="the last month (npm)"
-      HTTP_CODE=""
-      if ((SECONDS <= LOOKUP_BUDGET_SECONDS)); then
-        http_get "https://api.npmjs.org/downloads/point/last-month/$name"
-      fi
-      if [[ $HTTP_CODE == 200 ]]; then
-        dl=$(jq -r '.downloads // empty' "$HTTP_BODY" 2>/dev/null)
-      else
-        unverified=1
-      fi ;;
+      dl_url="https://api.npmjs.org/downloads/point/last-month/$name"
+      dl_filter='.downloads // empty'
+      window="the last month (npm)" ;;
+    pypi)
+      created=$(jq -r '[.releases[]?[]?.upload_time_iso_8601 // empty] | min // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null)
+      dl_url="https://pypistats.org/api/packages/$(pypi_normalize "$name")/recent"
+      dl_filter='.data.last_month // empty'
+      window="the last month (pypistats.org)" ;;
     *) return 0 ;;
   esac
+  if [[ -n $dl_url ]]; then
+    rm -f "$HTTP_BODY"
+    HTTP_CODE=""
+    if ((SECONDS <= LOOKUP_BUDGET_SECONDS)); then http_get "$dl_url"; fi
+    if [[ $HTTP_CODE == 200 ]]; then
+      dl=$(jq -r "$dl_filter" "$HTTP_BODY" 2>/dev/null)
+    else
+      unverified=1
+    fi
+  fi
   min_age=$(positive_int_env DEV_AGENTS_DEP_MIN_AGE_DAYS 30)
   min_dl=$(positive_int_env DEV_AGENTS_DEP_MIN_DOWNLOADS 100)
   if [[ $created =~ ^[0-9]+$ ]]; then
@@ -361,7 +402,7 @@ registry_maturity() {
   if [[ $dl =~ ^[0-9]+$ ]]; then
     ((dl < min_dl)) && warnings+="Package '$name' has only $dl downloads in $window (threshold $min_dl); verify it is the package you mean. "
   fi
-  ((unverified)) && warnings+="Downloads of '$name' not verified (the npm downloads API failed). "
+  ((unverified)) && warnings+="Downloads of '$name' not verified (the $kind downloads API failed). "
   return 0
 }
 
@@ -389,9 +430,31 @@ cargo_file_sets_registry() {
   return 1
 }
 
+default_pypi_url='https?://pypi\.(org|python\.org)/simple/?'
+
+# True when a file names a package index other than PyPI: an index option (pip.conf, uv.toml,
+# pyproject.toml, a requirements file) or a `url` in an index table (uv, Poetry, PDM, Pipenv).
+pypi_file_sets_index() {
+  local f
+  for f in "$@"; do
+    [[ -f $f ]] || continue
+    grep -E '^[[:space:]]*(-i|-f|(--)?(index-url|extra-index-url|find-links|no-index))([[:space:]=]|$)' "$f" |
+      grep -viE "[[:space:]=]\"?$default_pypi_url\"?[[:space:]]*\$" | grep -q . && return 0
+    awk '
+      /^[ \t]*\[/ {
+        idx = ($0 ~ /^[ \t]*\[\[(tool\.uv\.index|tool\.poetry\.source|tool\.pdm\.source|index|source)\]\]/ || $0 ~ /^[ \t]*\[pypi(\.[^]]*)?\]/)
+        next
+      }
+      idx && /^[ \t]*url[ \t]*=/ && $0 !~ /https?:\/\/pypi\.(org|python\.org)\/simple\/?"?[ \t\r]*$/ { found = 1; exit }
+      END { exit !found }' "$f" && return 0
+  done
+  return 1
+}
+
 # True when the project, the user, or the environment configures a non-default registry.
+# $3 (pypi only): the directory the search for project files starts from, default the root.
 has_alt_registry() {
-  local kind=$1 root=$2 d cargo_home=${CARGO_HOME:-$HOME/.cargo}
+  local kind=$1 root=$2 d cfg=${XDG_CONFIG_HOME:-$HOME/.config} cargo_home=${CARGO_HOME:-$HOME/.cargo}
   case $kind in
     npm)
       env | grep -iE '^npm_config_.*registry=' | grep -viE "=$default_npm_url\$" | grep -q . && return 0
@@ -406,16 +469,41 @@ has_alt_registry() {
         d=$(dirname "$d")
       done
       cargo_file_sets_registry "$cargo_home/config.toml" "$cargo_home/config" ;;
+    pypi)
+      env | grep -E '^(UV_(DEFAULT_)?INDEX|UV_(EXTRA_)?INDEX_URL|UV_FIND_LINKS|UV_NO_INDEX|PIP_(EXTRA_)?INDEX_URL|PIP_FIND_LINKS|PIP_NO_INDEX|PDM_PYPI_URL|PIPENV_PYPI_MIRROR)=.' |
+        grep -viE "=$default_pypi_url\$" | grep -q . && return 0
+      d=${3:-$root}
+      while [[ -n $d ]]; do
+        pypi_file_sets_index "$d/pyproject.toml" "$d/uv.toml" "$d/pdm.toml" "$d/Pipfile" && return 0
+        [[ $d == / ]] && break
+        d=$(dirname "$d")
+      done
+      pypi_file_sets_index "${VIRTUAL_ENV:-$root/.venv}/pip.conf" "${PIP_CONFIG_FILE:-/nonexistent}" \
+        "${UV_CONFIG_FILE:-/nonexistent}" "$cfg/pip/pip.conf" "$HOME/.pip/pip.conf" \
+        "$HOME/Library/Application Support/pip/pip.conf" /etc/pip.conf /etc/xdg/pip/pip.conf \
+        "/Library/Application Support/pip/pip.conf" "$cfg/uv/uv.toml" /etc/uv/uv.toml \
+        "$cfg/pdm/config.toml" "$HOME/Library/Application Support/pdm/config.toml" ;;
     *) return 1 ;;
   esac
 }
 
 value_flags=" -F --features -p --package --rename --manifest-path --target -t --branch --tag --rev -Z --config --prefix --save-prefix --userconfig --cache --otp -C --dir --filter --cwd --cache-dir -c --alias -a "
 
+# Options of the Python installers that take a separate value (uv 0.13, pip 26, Poetry 2, PDM 2, pipenv, pipx).
+py_value_flags=" -r --requirement --requirements --requirements-from-script -c --constraint --constraints --override --overrides --excludes -b --build-constraint --build-constraints -e --editable --no-editable-package -t --target --prefix --root --src -i --index-url --extra-index-url --index --default-index -f --find-links --pypi-mirror --source -p --python --python-version --python-platform --platform --implementation --abi -G --group --no-group --only-group --upgrade-group -E --extra --extras --no-extra --optional --categories -m --marker --markers --package --script --bounds --rev --tag --branch --no-install-package --index-strategy --keyring-provider -P --upgrade-package --upgrade-strategy --resolution --resolver --prerelease --prerelease-package --fork-strategy --exclude-newer --exclude-newer-package --uploaded-prior-to --cooldown --no-sources-package --reinstall-package --refresh-package --link-mode -C --config-setting --config-settings --config-settings-package --no-build-isolation-package --no-build-package --no-binary-package --no-binary --only-binary --all-releases --only-final --cache-dir --color --allow-insecure-host --directory --project --config-file --cert --client-cert --trusted-host --proxy --retries --resume-retries --timeout --exists-action --log --progress-bar --root-user-action --report --use-feature --use-deprecated --output-format --output --torch-backend -w --with --with-requirements --with-editable --with-executables-from --env-file -L --lockfile -k --skip --venv --extra-pip-args --pip-args --include-resources-from --suffix --fetch-python --preinstall --app --backend "
+
 value_flag() {
   [[ $2 != *=* ]] || return 1
-  [[ $2 == -w || $2 == --workspace ]] && [[ $1 == npm ]] && return 0
-  [[ $value_flags == *" $2 "* ]]
+  case $1 in
+    npm) [[ $2 == -w || $2 == --workspace ]] && return 0 ;;
+    pipx)
+      [[ $2 == -f ]] && return 1
+      [[ $2 == --lock ]] && return 0 ;;
+  esac
+  case $1 in
+    uv | pip | poetry | pdm | pipenv | pipx) [[ $py_value_flags == *" $2 "* ]] ;;
+    *) [[ $value_flags == *" $2 "* ]] ;;
+  esac
 }
 
 # Sets dep_kind and dep_names (plain, literal package names) for the add/install command whose
@@ -425,6 +513,7 @@ plain_dep_names() {
   dep_kind=""
   dep_names=()
   mgr=${words[j]##*/}
+  [[ $mgr == pip[0-9]* ]] && mgr=pip
   j=$((j + 1))
   while ((j < n)) && [[ ${words[j]} == -* || ${words[j]} == +* ]]; do
     if [[ ${words[j]} != +* ]] && value_flag "$mgr" "${words[j]}"; then j=$((j + 2)); else j=$((j + 1)); fi
@@ -439,11 +528,22 @@ plain_dep_names() {
     "npm add" | "npm install" | "npm i" | "pnpm add" | "pnpm install" | "pnpm i" | "yarn add" | "yarn install" | "yarn i" | "bun add" | "bun install" | "bun i") kind=npm ;;
     "wally add") kind=wally ;;
     "pesde add") kind=pesde ;;
+    "uv add" | "pip install" | "poetry add" | "pdm add" | "pipenv install" | "pipx install") kind=pypi ;;
+    "uv pip" | "uv tool")
+      [[ ${words[j + 1]:-} == install ]] || return 0
+      j=$((j + 1))
+      kind=pypi ;;
     *) return 0 ;;
   esac
   for ((k = j + 1; k < n; k++)); do
     case ${words[k]} in
       --path | --path=* | --git | --git=* | --registry | --registry=* | --index | --index=*) return 0 ;;
+    esac
+    [[ $kind == pypi ]] || continue
+    case ${words[k]} in
+      -i | --index-url | --index-url=* | --extra-index-url | --extra-index-url=* | --default-index | --default-index=* | --no-index) return 0 ;;
+      --find-links | --find-links=* | --source | --source=* | --pypi-mirror | --pypi-mirror=*) return 0 ;;
+      -f) [[ $mgr == pipx ]] || return 0 ;;
     esac
   done
   dep_kind=$kind
@@ -455,6 +555,7 @@ plain_dep_names() {
       continue
     fi
     [[ ${lits[k]} == 1 && $w != *:* ]] || continue
+    [[ $kind == pypi && $w == */* ]] && continue
     name=$(strip_version "$kind" "$w")
     valid_name "$kind" "$name" && dep_names+=("$name")
   done
@@ -462,7 +563,9 @@ plain_dep_names() {
 
 strip_version() {
   local rest
-  if [[ $2 == @* ]]; then
+  if [[ $1 == pypi ]]; then
+    [[ $2 =~ ^[A-Za-z0-9._-]* ]] && echo "${BASH_REMATCH[0]}"
+  elif [[ $2 == @* ]]; then
     rest=${2#@}
     echo "@${rest%%@*}"
   else
@@ -499,7 +602,7 @@ fuzzy() { # <word> -> regex matching the word with quote or backslash noise betw
 }
 re_git=$(fuzzy git)
 re_subcmd="($(fuzzy commit)|$(fuzzy push))"
-re_mgr="(^|[^[:alnum:]_-])($(fuzzy cargo)|$(fuzzy npm)|$(fuzzy pnpm)|$(fuzzy yarn)|$(fuzzy bun)|$(fuzzy wally)|$(fuzzy pesde))([^[:alnum:]_-]|\$)"
+re_mgr="(^|[^[:alnum:]_-])($(fuzzy cargo)|$(fuzzy npm)|$(fuzzy pnpm)|$(fuzzy yarn)|$(fuzzy bun)|$(fuzzy wally)|$(fuzzy pesde)|$(fuzzy uv)|$(fuzzy pip)[0-9.]*|$(fuzzy poetry)|$(fuzzy pdm)|$(fuzzy pipenv)|$(fuzzy pipx))([^[:alnum:]_-]|\$)"
 re_verb="(^|[^[:alnum:]_-])($(fuzzy add)|$(fuzzy install)|$(fuzzy i))([^[:alnum:]_-]|\$)"
 
 tok_nest=0
@@ -874,6 +977,17 @@ tok_emit() {
         # timeout takes a DURATION operand before the command.
         [[ $pw == timeout ]] && j=$((j + 1))
         i=$j ;;
+      uv | poetry | pdm | pipenv | hatch)
+        # `<manager> run <command>` runs the command in the project environment.
+        [[ ${words[i + 1]:-} == run ]] || break
+        j=$((i + 2))
+        while ((j < n)) && [[ ${words[j]} == -* ]]; do
+          o=${words[j]}
+          j=$((j + 1))
+          [[ $o == -- ]] && break
+          value_flag "$pw" "$o" && j=$((j + 1))
+        done
+        i=$j ;;
       *) break ;;
     esac
   done
@@ -884,9 +998,24 @@ tok_emit() {
     git) [[ -n $role ]] && tok_git_rule "$i" ;;
     bash | sh | zsh | dash) tok_shell "$i" ;;
     eval) tok_string "${words[*]:i+1}" ;;
-    cargo | npm | pnpm | yarn | bun | wally | pesde) tok_deps "$i" ;;
+    cargo | npm | pnpm | yarn | bun | wally | pesde | uv | pip | pip[0-9]* | poetry | pdm | pipenv | pipx) tok_deps "$i" ;;
+    python | python[0-9]* | py) tok_python "$i" ;;
   esac
   return 0
+}
+
+# `python -m pip ...` is pip; any other interpreter call installs nothing.
+tok_python() {
+  local k=$(($1 + 1)) n=${#words[@]}
+  while ((k < n)) && [[ ${words[k]} == -* ]]; do
+    case ${words[k]} in
+      -m)
+        [[ ${words[k + 1]:-} == pip && ${lits[k + 1]:-0} == 1 ]] && tok_deps $((k + 1))
+        return 0 ;;
+      -X | -W) k=$((k + 2)) ;;
+      *) k=$((k + 1)) ;;
+    esac
+  done
 }
 
 tok_git_rule() {
@@ -919,7 +1048,7 @@ tok_deps() {
   local name
   plain_dep_names "$1"
   ((${#dep_names[@]} > 0)) || return 0
-  has_alt_registry "$dep_kind" "$root" && return 0
+  has_alt_registry "$dep_kind" "$root" "$cwd" && return 0
   for name in "${dep_names[@]}"; do
     dep_checks=$((dep_checks + 1))
     ((dep_checks <= MAX_DEP_CHECKS)) || return 0

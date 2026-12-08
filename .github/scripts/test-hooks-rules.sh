@@ -57,6 +57,13 @@ case $url in
   *api.npmjs.org*zzz-npmpop*) body='{"downloads":500000}' ;;
   *api.npmjs.org*zzz-dlerr*) body='' code=500 ;;
   *registry.npmjs.org*zzz-npmyoung*) body="{\"time\":{\"created\":\"$STUB_YOUNG_TS.000Z\"}}" ;;
+  *pypistats.org*zzz-pyyoung*) body='{"data":{"last_month":99999}}' ;;
+  *pypistats.org*zzz-pylow*) body='{"data":{"last_month":3}}' ;;
+  *pypistats.org*zzz-pypop*) body='{"data":{"last_month":500000}}' ;;
+  *pypistats.org*zzz-pydlerr*) body='' code=429 ;;
+  *pypi.org*zzz-pyyoung*) body="{\"releases\":{\"0.1\":[{\"upload_time_iso_8601\":\"$STUB_YOUNG_TS.000000Z\"}]}}" ;;
+  *pypi.org*zzz-pylow* | *pypi.org*zzz-pypop* | *pypi.org*zzz-pydlerr*)
+    body="{\"releases\":{\"0.1\":[],\"0.2\":[{\"upload_time_iso_8601\":\"2024-05-01T00:00:00.000000Z\"},{\"upload_time_iso_8601\":\"$old.000000Z\"}]}}" ;;
   *registry.npmjs.org*zzz-npmlow* | *registry.npmjs.org*zzz-npmpop* | *registry.npmjs.org*zzz-dlerr*) body="{\"time\":{\"created\":\"$old.000Z\"}}" ;;
 esac
 if [[ -n $out ]]; then
@@ -73,10 +80,11 @@ cat >"$work/config/teams/t1/config.json" <<'EOF'
 EOF
 
 extra_env=()
+py_unset=(-u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL -u PIP_CONFIG_FILE -u UV_INDEX -u UV_DEFAULT_INDEX -u UV_INDEX_URL -u UV_EXTRA_INDEX_URL -u UV_CONFIG_FILE -u XDG_CONFIG_HOME -u VIRTUAL_ENV)
 repo=$work/repo
 
 run() {
-  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" \
+  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" \
     TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent bash "$guard" <<<"$1"
 }
 
@@ -203,6 +211,11 @@ expect allow "F1 package-manager words inside a quoted body are not an install" 
   "$(bash_as '' 'gh issue create --body "steps; npm install zzz-missing-pkg fails"')"
 expect deny "#73 yarn workspace app add of a missing package" "$(bash_as '' 'yarn workspace app add zzz-missing-pkg')"
 expect allow "#73 yarn workspace name is not a package" "$(bash_as '' 'yarn workspace zzz-missing-ws add lodash')"
+expect deny "PyPI: sudo pip3.13 install of a missing package" "$(bash_as '' 'sudo -H pip3.13 install zzz-missing-pkg')"
+expect deny "PyPI: quoted manager word" "$(bash_as '' '"uv" add zzz-missing-pkg')"
+expect deny "PyPI: install inside bash -c" "$(bash_as '' "bash -c 'cd app && uv pip install zzz-missing-pkg'")"
+expect allow "PyPI: installer words inside a quoted body are not an install" \
+  "$(bash_as '' 'gh issue create --body "steps; pip install zzz-missing-pkg fails"')"
 
 # ---- M2 documented behaviour ----
 expect deny "M2 bare role name via payload still applies rule 3" "$(bash_as developer 'git commit -m x')"
@@ -219,6 +232,13 @@ expect_warning yes "#73 low-download npm package names the last-month window" "$
 expect_warning no "#73 old popular npm package is silent" "$(bash_as '' 'npm install zzz-npmpop')"
 expect_warning yes "#73 downloads API error warns not verified" "$(bash_as '' 'npm install zzz-dlerr')" "not verified"
 expect allow "#73 downloads API error is never a denial" "$(bash_as '' 'npm install zzz-dlerr')"
+expect allow "PyPI: young package is never denied" "$(bash_as '' 'uv add zzz-pyyoung')"
+expect_warning yes "PyPI: young package warns" "$(bash_as '' 'uv add zzz-pyyoung')" "1 day(s) ago"
+expect_warning yes "PyPI: low-download package names the last-month window" "$(bash_as '' 'pip install zzz-pylow')" "last month"
+expect_warning yes "PyPI: the name is normalized before the lookup" "$(bash_as '' 'uv add Zzz_PyLow')" "last month"
+expect_warning no "PyPI: old popular package is silent" "$(bash_as '' 'poetry add zzz-pypop')"
+expect_warning yes "PyPI: downloads API error warns not verified" "$(bash_as '' 'pdm add zzz-pydlerr')" "not verified"
+expect allow "PyPI: downloads API error is never a denial" "$(bash_as '' 'pdm add zzz-pydlerr')"
 extra_env=(DEV_AGENTS_DEP_MIN_AGE_DAYS=0)
 expect_warning no "#73 min-age threshold is configurable" "$(bash_as '' 'cargo add zzz-young')"
 extra_env=(DEV_AGENTS_DEP_MIN_DOWNLOADS=1)
