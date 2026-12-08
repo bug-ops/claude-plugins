@@ -43,6 +43,15 @@ These defaults are the ones `/dev-agents:solve-issue` uses without this file; ch
   pnpm run build
   ```
   ```bash
+  # Python (replace uv with the project's package manager, basedpyright with its type checker; prefer its task runner)
+  uv sync --locked
+  uv run ruff format --check
+  uv run ruff check
+  uv run basedpyright
+  uv run pytest
+  uv build   # published distributions only
+  ```
+  ```bash
   # Luau / Roblox (tools pinned in rokit.toml; drop the Rojo and definitions steps for Lune projects)
   rokit install
   curl -fsSL -o globalTypes.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.None.d.luau

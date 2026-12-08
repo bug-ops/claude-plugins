@@ -55,6 +55,16 @@
       ".cjs": "javascript"
     }
   },
+  "python": {
+    "command": "bash",
+    "args": [
+      "${CLAUDE_PLUGIN_ROOT}/scripts/python-lsp.sh"
+    ],
+    "extensionToLanguage": {
+      ".py": "python",
+      ".pyi": "python"
+    }
+  },
   "luau": {
     "command": "bash",
     "args": [

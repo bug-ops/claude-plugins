@@ -56,7 +56,7 @@
     "CARGO_HOME": "/usr/local/cargo",
     "RUSTUP_HOME": "/usr/local/rustup",
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
-    "PATH": "/usr/local/cargo/bin:/usr/local/node/bin:${containerEnv:PATH}"
+    "PATH": "/usr/local/cargo/bin:/usr/local/node/bin:/home/vscode/.local/bin:${containerEnv:PATH}"
   },
 
   "postStartCommand": "echo '✓ Claude Code CLI installed. Run: claude --version'"

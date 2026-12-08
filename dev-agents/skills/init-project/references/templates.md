@@ -8,7 +8,7 @@ Written only by the CI orchestrator; its template lives in `continuous-improveme
 
 ## coverage-status.md
 
-Permanent component status table. One section per unit (Rust crate, TypeScript workspace package, Luau/Lua package or Rojo project) or logical subsystem, one row per feature. In polyglot repositories the scaffold suffixes section names with the stack, e.g. `## core (rust)`.
+Permanent component status table. One section per unit (Rust crate, TypeScript workspace package, Python distribution or uv workspace member, Luau/Lua package or Rojo project) or logical subsystem, one row per feature. In polyglot repositories the scaffold suffixes section names with the stack, e.g. `## core (rust)`.
 
 Column definitions:
 

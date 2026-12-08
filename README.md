@@ -10,10 +10,10 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-3.3.1-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-3.4.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
-Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
+Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
 
 Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#migrating-from-rust-agents-1x).
 
@@ -22,7 +22,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
 **Key features**:
 - 15 specialized agents (opus/sonnet) that apply per-language rules from the `stack` skill
 - 22 productivity skills:
-  - **stack** — Stack detection and per-language reference loader (Rust, TypeScript, Luau/Lua); loaded by every agent at startup
+  - **stack** — Stack detection and per-language reference loader (Rust, TypeScript, Python, Luau/Lua); loaded by every agent at startup
   - **team-develop** — Multi-agent development orchestration with peer-to-peer communication; Step 0 classifies tasks into one of ten chains (`new-feature`, `spec-driven`, `task-loop`, `bug-fix`, `refactoring`, `security`, `docs`, `dependency`, `performance`, `ci-cd`) and runs only the agents that chain needs
   - **team-debug** — Multi-agent root cause investigation: debugger + live-tester (runtime, conditional) in parallel → security always, architect and perf conditionally → consolidated report → user decides next steps
   - **team-lead** — Shared lead protocol for the orchestrators: tool loading, spawn template, teammate outcomes, shutdown
@@ -35,7 +35,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity
   - **arch-inspect** — Architecture and code-quality audit protocol (type safety, modularity, testability, readability, DRY, async)
   - **security-audit** — Vulnerability audit protocol (dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain)
-  - **init-project** — Scaffold project infrastructure for the plugin (Rust, TypeScript, Luau/Lua, polyglot)
+  - **init-project** — Scaffold project infrastructure for the plugin (Rust, TypeScript, Python, Luau/Lua, polyglot)
   - **release** — Release preparation: version bump, changelog, docs refresh
   - **readme-generator** — Professional README generation
   - **mdbook-tech-writer** — Technical documentation with mdBook
@@ -44,7 +44,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **spec-from-stream** — Business requirements from stream-of-consciousness (BRD/SRS/NFR)
   - **fast-yaml** — YAML validation, formatting, and conversion
   - **rust-modern-apis** — Lookup table for stable Rust APIs added in 1.89–1.100 (loaded by the Rust profile)
-- rust-analyzer, typescript-language-server, luau-lsp, and lua-language-server LSP integration
+- rust-analyzer, typescript-language-server, a Python type checker's language server (basedpyright, pyright, ty, or pyrefly), luau-lsp, and lua-language-server LSP integration
 - Proactive triggers for automatic agent selection
 
 **Agents included**:
@@ -66,7 +66,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
 | arch-analyst | opus | Architecture audits: type system anti-patterns, DRY violations, structure, async defects |
 | security-analyst | opus | Vulnerability audits: dependency advisories, unsafe code, secrets, injection, crypto misuse, post-quantum readiness, auth, supply chain |
 
-**Best for**: Rust, TypeScript, and Luau/Lua projects, Roblox experiences and polyglot repositories included, requiring expert guidance in architecture, performance, security, testing, DevOps, or multi-agent team workflows.
+**Best for**: Rust, TypeScript, Python, and Luau/Lua projects, Roblox experiences and polyglot repositories included, requiring expert guidance in architecture, performance, security, testing, DevOps, or multi-agent team workflows.
 
 [→ Read full documentation](./dev-agents/README.md)
 
@@ -104,6 +104,7 @@ claude plugin install /path/to/claude-plugins/dev-agents
 - The toolchain of the stack you work in:
   - Rust: Rust 1.85+, rust-analyzer for LSP support
   - TypeScript: Node.js LTS, the project's package manager, typescript-language-server for LSP support
+  - Python: a supported CPython interpreter, the project's package manager (uv, Poetry, PDM, Pipenv, Hatch, or pip), and one of basedpyright, pyright, ty, or pyrefly for LSP support
   - Luau/Roblox: the tools pinned in the project's `rokit.toml` (Rojo, Wally or pesde, StyLua, selene, luau-lsp, Lune); Lua: the target Lua version, LuaRocks, lua-language-server
 
 ## Usage
@@ -130,6 +131,10 @@ Claude: → /team-develop detects stack rust, classifies as new-feature
 User: "Add rate limiting to the Express API"
 Claude: → /team-develop detects stack typescript, classifies as new-feature
         → same chain; every agent loads the TypeScript profile
+
+User: "Add an order-export endpoint to the FastAPI service"
+Claude: → /team-develop detects stack python (typed mode when a type checker is configured), classifies as new-feature
+        → same chain; the configured type checker gates every step like the tests, with no blanket suppressions
 
 User: "Add a trading system between players to my Roblox game"
 Claude: → /team-develop detects stack luau (Roblox mode), classifies as new-feature
@@ -161,11 +166,11 @@ claude-plugins/
 │   ├── README.md
 │   ├── .claude-plugin/
 │   │   └── plugin.json
-│   ├── .lsp.json              # rust-analyzer, typescript-language-server, luau-lsp, lua-language-server
+│   ├── .lsp.json              # rust-analyzer, typescript-language-server, Python type checker server, luau-lsp, lua-language-server
 │   ├── .devcontainer/
 │   ├── hooks/                 # PreToolUse guard hook (guard.sh, hooks.json)
 │   ├── agents/                # 15 specialist agents
-│   └── skills/                # 22 skills; stack/references/{rust,typescript,luau}/ hold the language rules
+│   └── skills/                # 22 skills; stack/references/{rust,typescript,python,luau}/ hold the language rules
 └── [future-plugins]/           # Additional plugins
 ```
 
@@ -263,7 +268,7 @@ To add a language to dev-agents, add `dev-agents/skills/stack/references/<langua
 ## Roadmap
 
 Future ideas:
-- More stack profiles for dev-agents: Python, Go
+- More stack profiles for dev-agents: Go
 - Database management and optimization
 - Cloud infrastructure (AWS, Azure, GCP)
 

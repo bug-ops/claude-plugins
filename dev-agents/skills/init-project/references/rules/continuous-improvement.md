@@ -12,6 +12,7 @@ Customize the sections below for this project.
 <!-- cargo run -- serve --port 8080 -->
 <!-- pnpm run build && node dist/cli.js --config .local/config/testing.json -->
 <!-- pnpm run dev -- --port 5173 -->
+<!-- uv run --no-sync uvicorn app.main:app --port 8000 -->
 
 ```bash
 # Rust
@@ -21,6 +22,11 @@ cargo run --features <flags> -- <args>
 ```bash
 # TypeScript (use the project's package manager and scripts)
 pnpm run build && node dist/<entry>.js <args>
+```
+
+```bash
+# Python (use the project's package manager; --no-sync keeps the lockfile untouched)
+uv run --no-sync <script-name> <args>
 ```
 
 ```bash
@@ -43,6 +49,11 @@ NODE_OPTIONS=--enable-source-maps DEBUG=* node dist/<entry>.js <args> 2>.local/t
 ```
 
 ```bash
+# Python (-X dev: ResourceWarning, asyncio debug mode, faulthandler; use the project's log-level switch as well)
+PYTHONWARNINGS=default uv run --no-sync python -X dev -m <package> <args> 2>.local/testing/debug/session.log
+```
+
+```bash
 # Luau (fetch the task logs after the probe finishes; Lune writes to stdout/stderr)
 lune run <script> <args> > .local/testing/debug/session.log 2>&1
 ```
@@ -50,7 +61,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 ## Project Subsystems
 
 <!-- List key subsystems to track in coverage-status.md. -->
-<!-- Units are auto-detected (Rust workspace crates, TypeScript workspace packages, Luau/Lua packages and Rojo projects), but add -->
+<!-- Units are auto-detected (Rust workspace crates, TypeScript workspace packages, Python distributions and uv workspace members, Luau/Lua packages and Rojo projects), but add -->
 <!-- logical subsystems that don't map 1:1 to crates or packages. -->
 <!-- Example: -->
 <!-- - agent-loop — core decision loop -->
@@ -64,6 +75,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 <!-- - CLI: cargo run --features full -->
 <!-- - TUI: cargo run --features full -- --tui -->
 <!-- - Web UI: pnpm run dev, driven with Playwright -->
+<!-- - HTTP API: uv run --no-sync uvicorn app.main:app, driven with curl -->
 <!-- - Telegram: send prompts via bot -->
 <!-- - Web API: POST /api/v1/chat -->
 
@@ -92,6 +104,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 <!-- Example: -->
 <!-- - ProjectX — Rust — tool execution model, context management -->
 <!-- - ProjectY — TypeScript — plugin system, UX patterns -->
+<!-- - ProjectZ — Python — data model, API ergonomics -->
 
 ## Security Scope
 

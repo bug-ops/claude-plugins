@@ -50,9 +50,10 @@ cat >"$work/config/teams/t2/config.json" <<'EOF'
 EOF
 
 extra_env=()
+py_unset=(-u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL -u PIP_CONFIG_FILE -u UV_INDEX -u UV_DEFAULT_INDEX -u UV_INDEX_URL -u UV_EXTRA_INDEX_URL -u UV_CONFIG_FILE -u XDG_CONFIG_HOME -u VIRTUAL_ENV)
 
 run() {
-  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent \
+  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent \
     bash "$guard" <<<"$1"
 }
 
@@ -172,6 +173,33 @@ expect allow "rule 4 project with an alternative npm registry is skipped" \
   "$(payload Bash "$(cmd_in 'npm install zzz-missing-pkg')" "$repo")"
 rm "$repo/.npmrc"
 
+# Rule 4: PyPI
+pypi() { payload Bash "$(cmd_in "$1")" "$repo"; }
+expect deny "rule 4 uv add of a missing package" "$(pypi 'uv add httpx zzz-missing-pkg')"
+expect deny "rule 4 pip install strips extras and the specifier" "$(pypi "pip install 'zzz-missing-pkg[socks]>=2,<3'")"
+expect deny "rule 4 python -m pip install" "$(pypi '.venv/bin/python3 -X dev -m pip install zzz-missing-pkg')"
+expect deny "rule 4 uv pip install" "$(pypi 'uv pip install --python .venv zzz-missing-pkg')"
+expect deny "rule 4 uv tool install" "$(pypi 'uv tool install zzz-missing-pkg@latest')"
+expect deny "rule 4 poetry add with a group" "$(pypi 'poetry add -G dev zzz-missing-pkg@^1.2')"
+expect deny "rule 4 pdm add" "$(pypi 'pdm add -d zzz-missing-pkg')"
+expect deny "rule 4 pipenv install" "$(pypi 'pipenv install --dev zzz-missing-pkg')"
+expect deny "rule 4 pipx -f is boolean: the name after it is checked" "$(pypi 'pipx install -f zzz-missing-pkg')"
+expect deny "rule 4 pip behind uv run" "$(pypi 'uv run --no-sync --group dev pip3 install zzz-missing-pkg')"
+expect deny "rule 4 python -m pip behind poetry run" "$(pypi 'poetry run python -m pip install zzz-missing-pkg')"
+expect allow "rule 4 uv add option values are not packages" \
+  "$(pypi 'uv add --group zzz-missing-group --optional zzz-missing-extra httpx')"
+expect allow "rule 4 pip -r and -e take no registry names" "$(pypi 'pip install -r zzz-missing.txt -e .')"
+expect allow "rule 4 Python paths, wheels, and URLs are not registry names" \
+  "$(pypi 'pip install ./zzz-missing zzz-missing-1.0-py3-none-any.whl git+https://example.invalid/zzz-missing.git "zzz-missing @ https://example.invalid/x.whl"')"
+expect allow "rule 4 pip -i names another index" "$(pypi 'pip install -i https://example.invalid/simple zzz-missing-pkg')"
+expect allow "rule 4 uv --index-url names another index" \
+  "$(pypi 'uv pip install zzz-missing-pkg --index-url https://example.invalid/simple')"
+expect allow "rule 4 another module run with python -m is not pip" \
+  "$(pypi 'python -m piptools install zzz-missing-pkg && pip --version')"
+printf '[[tool.uv.index]]\nname = "corp"\nurl = "https://example.invalid/simple"\n' >"$repo/pyproject.toml"
+expect allow "rule 4 project with an alternative Python index is skipped" "$(pypi 'uv add zzz-missing-pkg')"
+rm "$repo/pyproject.toml"
+
 # Review fixes: agent memory in the project, symlink '..', CRLF marker, case folding
 mkdir -p "$repo/.claude/agent-memory-local/r" "$repo/.claude/agent-memory/r" "$work/out"
 touch "$repo/.claude/agent-memory-local/r/MEMORY.md" "$repo/.claude/agent-memory/r/MEMORY.md"
@@ -257,6 +285,33 @@ printf '[source.crates-io]\nreplace-with = "mirror"\n' >"$work/home/.cargo/confi
 expect allow "S10 cargo source replacement turns rule 4 off" \
   "$(payload Bash "$(cmd_in 'cargo add zzz-missing-crate')" "$repo")"
 rm "$work/home/.cargo/config.toml"
+printf '[[tool.uv.index]]\nname = "pypi"\nurl = "https://pypi.org/simple"\n' >"$repo/pyproject.toml"
+expect deny "S10 PyPI declared as a uv index keeps rule 4 on" "$(pypi 'uv add zzz-missing-pkg')"
+rm "$repo/pyproject.toml"
+printf '[[source]]\nurl = "https://pypi.org/simple"\nverify_ssl = true\nname = "pypi"\n' >"$repo/Pipfile"
+expect deny "S10 default Pipfile source keeps rule 4 on" "$(pypi 'pipenv install zzz-missing-pkg')"
+printf '[[source]]\nurl = "https://example.invalid/simple"\nname = "corp"\n' >"$repo/Pipfile"
+expect allow "S10 custom Pipfile source turns rule 4 off" "$(pypi 'pipenv install zzz-missing-pkg')"
+rm "$repo/Pipfile"
+printf '[pypi]\nurl = "https://example.invalid/simple"\n' >"$repo/pdm.toml"
+expect allow "S10 PDM index setting turns rule 4 off" "$(pypi 'pdm add zzz-missing-pkg')"
+rm "$repo/pdm.toml"
+printf '[tool.uv]\nextra-index-url = ["https://example.invalid/simple"]\n' >"$repo/pyproject.toml"
+expect allow "S10 uv extra-index-url key turns rule 4 off" "$(pypi 'uv add zzz-missing-pkg')"
+printf '[project]\nname = "x"\n\n[project.urls]\nurl = "https://example.invalid/"\n' >"$repo/pyproject.toml"
+expect deny "S10 a url outside an index table keeps rule 4 on" "$(pypi 'uv add zzz-missing-pkg')"
+rm "$repo/pyproject.toml"
+mkdir -p "$work/home/.config/pip"
+printf '[global]\nindex-url = https://pypi.org/simple\n' >"$work/home/.config/pip/pip.conf"
+expect deny "S10 default index-url in pip.conf keeps rule 4 on" "$(pypi 'pip install zzz-missing-pkg')"
+printf '[global]\nextra-index-url = https://example.invalid/simple\n' >"$work/home/.config/pip/pip.conf"
+expect allow "S10 extra index in pip.conf turns rule 4 off" "$(pypi 'pip install zzz-missing-pkg')"
+rm "$work/home/.config/pip/pip.conf"
+extra_env=(PIP_INDEX_URL=https://pypi.org/simple/)
+expect deny "S10 PIP_INDEX_URL set to PyPI keeps rule 4 on" "$(pypi 'pip install zzz-missing-pkg')"
+extra_env=(UV_DEFAULT_INDEX=https://example.invalid/simple)
+expect allow "S10 UV_DEFAULT_INDEX turns rule 4 off" "$(pypi 'uv add zzz-missing-pkg')"
+extra_env=()
 
 manifest() { payload Write "$(jq -nc --arg p "$repo/$1" --arg c "$2" '{file_path: $p, content: $c}')" "$repo"; }
 expect_warning yes "M5 hand-added missing crate warns" \
@@ -271,5 +326,17 @@ expect_warning no "S10 scoped names in manifest edits are not looked up" \
   "$(manifest package.json '{"@corp/zzz-missing": "1.0.0"}')"
 expect_warning no "M5 names with .. are rejected" \
   "$(manifest package.json '{"../../zzz-missing": "1.0.0"}')"
+expect_warning yes "M5 hand-added missing PyPI requirement warns" \
+  "$(manifest pyproject.toml $'[project]\ndependencies = [\n  "httpx>=0.27",\n  "zzz-missing-ext[extra]",\n]\n')"
+expect_warning no "M5 bare quoted names in pyproject.toml are not looked up" \
+  "$(manifest pyproject.toml $'keywords = ["zzz-missing-kw"]\n[tool.ruff.lint]\nselect = [\n  "zzz-missing-rule",\n]\n')"
+expect_warning no "M5 tool settings in pyproject.toml are not dependencies" \
+  "$(manifest pyproject.toml $'[project]\nrequires-python = ">=3.12"\n[tool.mypy]\nzzz-missing-key = "1.0"\n')"
+expect_warning yes "M5 missing requirements-file line warns" \
+  "$(manifest requirements-dev.txt $'pytest==9.2.0\nzzz-missing-req\n')"
+expect_warning no "M5 requirements options, paths, and comments are not looked up" \
+  "$(manifest requirements.txt $'-r zzz-missing.txt\n-e ./zzz-missing\n./zzz-missing\n# zzz-missing\n')"
+expect_warning no "M5 requirements file with its own index is not looked up" \
+  "$(manifest requirements.txt $'--extra-index-url https://example.invalid/simple\nzzz-missing-req==1.0\n')"
 
 exit "$status"

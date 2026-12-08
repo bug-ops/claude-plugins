@@ -48,6 +48,15 @@ Prefer the project's `package.json` scripts (`<pm> run typecheck`, `lint`, `test
 - Type-system escape hatches carry a reason: `// @ts-expect-error -- <reason>` (never `@ts-ignore`), `as` casts and `!` non-null assertions get a one-line comment on why the runtime shape is guaranteed.
 - Lint suppressions name the rule and the reason: `// eslint-disable-next-line <rule> -- <reason>`; never file-wide disables.
 
+## Language Server
+
+TypeScript and JavaScript form of the language-server rule in `stack/SKILL.md`.
+
+- **Server**: `typescript-language-server --stdio` from `PATH`, for `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, and `.cjs` files. It uses the workspace's `typescript` package when one is installed, otherwise its own, so its diagnostics can come from another compiler version than the type-check command.
+- **Diagnostics**: compiler errors under the nearest `tsconfig.json`; in JavaScript mode only where `checkJs` or `// @ts-check` is on. ESLint and Biome findings are not part of them.
+- **What to ask**: hover for the inferred type of an expression, the instantiated type of a generic call, and the signature of a dependency export at its installed version (an inferred `any` is a hole the lint rules also report); go to definition into the package's `.d.ts` before relying on an API; find references before changing an exported signature, a type, or an interface member; go to implementation on an interface or abstract member.
+- **Limits**: `.vue`, `.svelte`, and `.astro` files are not covered; a file outside every `tsconfig.json` `include` is checked with default options; with project references, stale declaration output of a dependency package gives stale types until it is rebuilt. The commands above stay the gate.
+
 ## Post-Quantum Cryptography
 
 TypeScript and JavaScript forms of the post-quantum rule in `stack/SKILL.md`. Versions are those of December 2026; check the current ones before you rely on them.

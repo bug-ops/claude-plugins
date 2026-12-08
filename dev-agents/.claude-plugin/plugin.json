@@ -1,7 +1,7 @@
 {
   "name": "dev-agents",
-  "version": "3.3.1",
-  "description": "Language-agnostic development agents and skills for Claude Code, with Rust, TypeScript, and Luau/Lua (including Roblox) stack profiles: 15 specialist agents (architect, developer, testing, performance, security, reviewer, CI/CD, debugger, critic, SDD, live-tester, tech-writer, researcher, architecture and security analysts) that load per-language rules from the stack skill, team-develop and team-debug agent-team orchestration, a read-only continuous-improvement cycle that also runs headless, Rust 1.89-1.100 API reference, handoff protocol, spec-driven development pipeline, and rust-analyzer, typescript-language-server, luau-lsp, and lua-language-server LSP integration.",
+  "version": "3.4.0",
+  "description": "Language-agnostic development agents and skills for Claude Code, with Rust, TypeScript, Python, and Luau/Lua (including Roblox) stack profiles: 15 specialist agents (architect, developer, testing, performance, security, reviewer, CI/CD, debugger, critic, SDD, live-tester, tech-writer, researcher, architecture and security analysts) that load per-language rules from the stack skill, team-develop and team-debug agent-team orchestration, a read-only continuous-improvement cycle that also runs headless, Rust 1.89-1.100 API reference, handoff protocol, spec-driven development pipeline, and rust-analyzer, typescript-language-server, Python (basedpyright, pyright, ty, or pyrefly), luau-lsp, and lua-language-server LSP integration.",
   "author": {
     "name": "Andrei G",
     "email": "andrei.g@my.com"
@@ -19,6 +19,8 @@
       "api.npmjs.org",
       "api.wally.run",
       "registry.pesde.dev",
+      "pypi.org",
+      "pypistats.org",
       "luau-lsp.pages.dev"
     ]
   },
@@ -29,6 +31,9 @@
     "typescript",
     "javascript",
     "nodejs",
+    "python",
+    "uv",
+    "type-checking",
     "luau",
     "lua",
     "roblox",
@@ -44,6 +49,8 @@
     "lsp",
     "rust-analyzer",
     "typescript-language-server",
+    "basedpyright",
+    "pyright",
     "luau-lsp",
     "lua-language-server",
     "async",

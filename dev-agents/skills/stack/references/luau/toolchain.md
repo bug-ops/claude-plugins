@@ -59,6 +59,15 @@ Prefer the project's scripts (`justfile`, `Makefile`, `scripts/*.luau` run with 
 - Lint suppressions name the rule and the reason: `-- selene: allow(<rule>) -- <reason>` on the narrowest scope; never file-wide.
 - Formatter exclusions: `-- stylua: ignore` on the single statement, with a reason.
 
+## Language Server
+
+Luau and Lua form of the language-server rule in `stack/SKILL.md`. `.luau` and `.lua` files go through `scripts/lua-lsp.sh`.
+
+- **Server**: `luau-lsp lsp` for `.luau` files, and for `.lua` files in a project with a Luau marker (`default.project.json`, `wally.toml`, `pesde.toml`, `.luaurc`, `.config.luau`); `lua-language-server` for `.lua` files everywhere else (Lua mode).
+- **Roblox mode**: for Rojo and Wally projects the launcher passes the Roblox definitions, downloaded to `~/.cache/dev-agents/` and refreshed weekly; `LUAU_LSP_DEFINITIONS=<file>` names a pinned copy instead. Instance paths resolve through `sourcemap.json`: regenerate it (**Sourcemap** above) after files are added or moved, or requires resolve to `any`.
+- **What to ask**: hover for the inferred type of an expression (`any` and `*error-type*` are holes the type check also reports); go to definition into the installed package before relying on a dependency; find references before changing a function signature or an exported type.
+- **Limits**: strictness follows the file's mode comment and `.luaurc`, so a `--!nonstrict` file shows fewer diagnostics than the type-check command in strict mode; selene and StyLua findings are not part of the diagnostics; in Lua mode, types exist only where LuaLS annotations do. The commands above stay the gate.
+
 ## Post-Quantum Cryptography
 
 Luau and Lua forms of the post-quantum rule in `stack/SKILL.md`. Versions are those of December 2026; check the current ones before you rely on them.

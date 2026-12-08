@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # backticks in single quotes are Markdown, not expansions
 # Scaffold project infrastructure for the dev-agents plugin.
-# Detects Rust, TypeScript, and Luau/Lua stacks, creates .local/ directories, knowledge base files,
+# Detects Rust, TypeScript, Python, and Luau/Lua stacks, creates .local/ directories, knowledge base files,
 # .gitignore entries, and a project verify skill.
 # Usage: scaffold.sh [--force]
 #   --force regenerates the verify skill; knowledge-base files under .local/testing/ are never overwritten.
@@ -59,6 +59,40 @@ rockspec_name() { awk -F'"' '/^package[[:space:]]*=/ { print $2; exit }' "$1"; }
 # Prints the first file in $1 matching glob $2, or nothing.
 first_match() { local f; for f in "$1"/$2; do if [[ -f "$f" ]]; then printf '%s\n' "$f"; return 0; fi; done; return 0; }
 
+# Python file-existence markers (the list lives in stack/SKILL.md).
+python_marker() {
+  local d=$1
+  [[ -f "$d/pyproject.toml" || -f "$d/setup.py" || -f "$d/setup.cfg" || -f "$d/requirements.txt" || -f "$d/Pipfile" ]]
+}
+
+toml_has_table() { [[ -f "$1" ]] && grep -Eq "^\[$2(\]|\.)" "$1"; }
+
+# `name` of the [project] (or legacy [tool.poetry]) table.
+py_project_name() {
+  awk -v q="'" '/^\[/ { p = ($0 ~ /^\[(project|tool\.poetry)\][[:space:]]*$/) }
+    p && /^name[[:space:]]*=/ {
+      v = $0; sub(/^name[[:space:]]*=[[:space:]]*/, "", v); sub(/[[:space:]]*#.*$/, "", v)
+      gsub(/"/, "", v); gsub(q, "", v); gsub(/[[:space:]]/, "", v); print v; exit
+    }' "$1"
+}
+
+# Member globs of [tool.uv.workspace], one per line.
+py_workspace_members() {
+  awk '/^\[/ { w = ($0 ~ /^\[tool\.uv\.workspace\][[:space:]]*$/); f = 0 }
+    w && /^members[[:space:]]*=/ { f = 1 }
+    f { print }
+    f && /\]/ { exit }' "$1" \
+    | sed 's/#.*//' | tr '\n' ' ' | sed 's/^[^[]*\[//; s/\].*$//' | tr ',' ' ' | tr -d "\"'"
+}
+
+# Console script names of [project.scripts] (or legacy [tool.poetry.scripts]).
+py_scripts() {
+  awk '/^\[/ { s = ($0 ~ /^\[(project\.scripts|tool\.poetry\.scripts)\][[:space:]]*$/); next }
+    s && /^[[:space:]]*[A-Za-z0-9_."-]+[[:space:]]*=/ {
+      n = $0; sub(/[[:space:]]*=.*$/, "", n); gsub(/[[:space:]"]/, "", n); print n
+    }' "$1"
+}
+
 luau_marker() {
   local d=$1
   [[ -f "$d/default.project.json" || -f "$d/wally.toml" || -f "$d/pesde.toml" || -f "$d/.luaurc" \
@@ -69,6 +103,7 @@ luau_marker() {
 
 RUST_ROOTS=()
 TS_ROOTS=()
+PY_ROOTS=()
 LUAU_ROOTS=()
 
 if [[ -f Cargo.toml ]]; then
@@ -89,6 +124,14 @@ else
   done
 fi
 
+if python_marker .; then
+  PY_ROOTS+=(.)
+else
+  for f in */pyproject.toml; do
+    if [[ -f "$f" ]]; then PY_ROOTS+=("${f%/pyproject.toml}"); fi
+  done
+fi
+
 if luau_marker .; then
   LUAU_ROOTS+=(.)
 else
@@ -102,10 +145,11 @@ fi
 STACKS=""
 [[ ${#RUST_ROOTS[@]} -gt 0 ]] && STACKS="rust"
 [[ ${#TS_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }typescript"
+[[ ${#PY_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }python"
 [[ ${#LUAU_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }luau"
 
 if [[ -z "$STACKS" ]]; then
-  echo "ERROR: no Cargo.toml, package.json, tsconfig.json, or Luau/Lua marker (default.project.json, wally.toml, pesde.toml, .luaurc, .luarc.json, *.rockspec) found at the repository root or one level down. Run from the repository root."
+  echo "ERROR: no Cargo.toml, package.json, tsconfig.json, Python marker (pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile), or Luau/Lua marker (default.project.json, wally.toml, pesde.toml, .luaurc, .luarc.json, *.rockspec) found at the repository root or one level down. Run from the repository root."
   exit 1
 fi
 
@@ -122,6 +166,7 @@ POLYGLOT=false
 
 RS_ROOT=(); RS_DIR=(); RS_NAME=()
 TS_ROOT=(); TS_DIR=(); TS_NAME=()
+PY_ROOT=(); PY_DIR=(); PY_NAME=()
 LU_ROOT=(); LU_NAME=()
 
 add_rust_unit() {
@@ -200,6 +245,33 @@ collect_ts() {
   fi
 }
 
+add_py_unit() {
+  local name=""
+  if [[ -n "$3" ]]; then name=$(py_project_name "$3"); fi
+  PY_ROOT+=("$1"); PY_DIR+=("$2"); PY_NAME+=("${name:-$(dir_label "$1" "$2")}")
+}
+
+# Units: the root distribution ([project] or legacy [tool.poetry]) plus every uv workspace member.
+collect_python() {
+  local root=$1 manifest pat d found=false
+  manifest=$(in_dir "$root" pyproject.toml)
+  if [[ -f "$manifest" ]]; then
+    if toml_has_table "$manifest" 'project' || toml_has_table "$manifest" 'tool\.poetry'; then
+      add_py_unit "$root" . "$manifest"; found=true
+    fi
+    while IFS= read -r pat; do
+      [[ -z "$pat" ]] && continue
+      while IFS= read -r d; do
+        if [[ -f "$(in_dir "$root" "$d")/pyproject.toml" ]]; then
+          add_py_unit "$root" "$d" "$(in_dir "$root" "$d")/pyproject.toml"; found=true
+        fi
+      done < <(expand_dirs "$root" "$pat")
+    done < <(split_words "$(py_workspace_members "$manifest")")
+  fi
+  if [[ "$found" == false ]]; then add_py_unit "$root" . ""; fi
+  return 0
+}
+
 # One unit per Luau/Lua root: Wally/pesde package name, rockspec package, Rojo project name, or the directory.
 collect_luau() {
   local root=$1 name="" f
@@ -214,11 +286,13 @@ collect_luau() {
 
 for r in ${RUST_ROOTS[@]+"${RUST_ROOTS[@]}"}; do collect_rust "$r"; done
 for r in ${TS_ROOTS[@]+"${TS_ROOTS[@]}"}; do collect_ts "$r"; done
+for r in ${PY_ROOTS[@]+"${PY_ROOTS[@]}"}; do collect_python "$r"; done
 for r in ${LUAU_ROOTS[@]+"${LUAU_ROOTS[@]}"}; do collect_luau "$r"; done
 
 echo "Detected stacks: $STACKS"
 [[ ${#RS_NAME[@]} -gt 0 ]] && echo "Rust units: ${RS_NAME[*]}"
 [[ ${#TS_NAME[@]} -gt 0 ]] && echo "TypeScript units: ${TS_NAME[*]}"
+[[ ${#PY_NAME[@]} -gt 0 ]] && echo "Python units: ${PY_NAME[*]}"
 [[ ${#LU_NAME[@]} -gt 0 ]] && echo "Luau/Lua units: ${LU_NAME[*]}"
 
 # --- Create directories ---
@@ -290,6 +364,11 @@ done
 i=0
 while [[ $i -lt ${#TS_NAME[@]} ]]; do
   if [[ "$POLYGLOT" == true ]]; then coverage_section "${TS_NAME[$i]} (typescript)"; else coverage_section "${TS_NAME[$i]}"; fi
+  i=$((i + 1))
+done
+i=0
+while [[ $i -lt ${#PY_NAME[@]} ]]; do
+  if [[ "$POLYGLOT" == true ]]; then coverage_section "${PY_NAME[$i]} (python)"; else coverage_section "${PY_NAME[$i]}"; fi
   i=$((i + 1))
 done
 i=0
@@ -591,6 +670,152 @@ verify_ts() {
   fi
 }
 
+# --- Verify skill: Python section ---
+
+py_pm() {
+  local root=$1 m
+  m=$(in_dir "$root" pyproject.toml)
+  if [[ -f "$(in_dir "$root" uv.lock)" ]]; then echo uv
+  elif [[ -f "$(in_dir "$root" poetry.lock)" ]]; then echo poetry
+  elif [[ -f "$(in_dir "$root" pdm.lock)" ]]; then echo pdm
+  elif [[ -f "$(in_dir "$root" Pipfile.lock)" || -f "$(in_dir "$root" Pipfile)" ]]; then echo pipenv
+  elif toml_has_table "$m" 'tool\.hatch\.envs'; then echo hatch
+  elif toml_has_table "$m" 'tool\.uv'; then echo uv
+  elif toml_has_table "$m" 'tool\.poetry'; then echo poetry
+  elif toml_has_table "$m" 'tool\.pdm'; then echo pdm
+  else echo pip
+  fi
+}
+
+# The configured type checker's command, or nothing (gradual mode).
+py_checker() {
+  local root=$1 m
+  m=$(in_dir "$root" pyproject.toml)
+  if toml_has_table "$m" 'tool\.basedpyright'; then echo basedpyright
+  elif [[ -f "$(in_dir "$root" pyrightconfig.json)" ]] || toml_has_table "$m" 'tool\.pyright'; then
+    if [[ -f "$m" ]] && grep -q 'basedpyright' "$m"; then echo basedpyright; else echo pyright; fi
+  elif [[ -f "$(in_dir "$root" mypy.ini)" ]] || toml_has_table "$m" 'tool\.mypy'; then echo mypy
+  elif [[ -f "$(in_dir "$root" ty.toml)" ]] || toml_has_table "$m" 'tool\.ty'; then echo "ty check"
+  elif [[ -f "$(in_dir "$root" pyrefly.toml)" ]] || toml_has_table "$m" 'tool\.pyrefly'; then echo "pyrefly check"
+  fi
+  return 0
+}
+
+# $1 manager, $2 command, $3 extra `uv run` flags.
+py_cmd() {
+  case "$1" in
+    uv) echo "uv run${3:+ $3} $2" ;;
+    pip) echo ".venv/bin/$2" ;;
+    *) echo "$1 run $2" ;;
+  esac
+}
+
+py_install() {
+  local pm=$1 root=$2 ws=$3
+  case "$pm" in
+    uv)
+      if [[ -f "$(in_dir "$root" uv.lock)" ]]; then
+        if [[ "$ws" == true ]]; then echo "uv sync --locked --all-packages"; else echo "uv sync --locked"; fi
+      elif [[ "$ws" == true ]]; then echo "uv sync --all-packages"
+      else echo "uv sync"
+      fi ;;
+    poetry) echo "poetry sync" ;;
+    pdm) echo "pdm sync --clean" ;;
+    pipenv) echo "pipenv sync --dev" ;;
+    hatch) echo "hatch env create" ;;
+    pip)
+      if [[ -f "$(in_dir "$root" requirements.txt)" ]]; then echo "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+      else echo "python3 -m venv .venv && .venv/bin/pip install -e ."
+      fi ;;
+  esac
+}
+
+verify_python() {
+  local root=$1 m pm checker cdp ws=false flags="" i udir s pkg count=0
+  m=$(in_dir "$root" pyproject.toml)
+  pm=$(py_pm "$root")
+  checker=$(py_checker "$root")
+  cdp=$(cd_prefix "$root")
+  if [[ -f "$m" && -n "$(py_workspace_members "$m")" ]]; then ws=true; fi
+  if [[ "$ws" == true && "$pm" == uv ]]; then flags="--all-packages"; fi
+
+  printf '## Python%s\n\n' "$(root_suffix "$root")"
+  if [[ -n "$checker" ]]; then
+    printf 'Package manager: `%s`. Type checker: `%s` (typed mode). Prefer the project task runner (`justfile`, `Makefile`, `noxfile.py`) when it has one; it encodes the CI setup.\n\n' "$pm" "${checker%% *}"
+  else
+    printf 'Package manager: `%s`. Type checker: none configured (gradual mode). Prefer the project task runner (`justfile`, `Makefile`, `noxfile.py`) when it has one; it encodes the CI setup.\n\n' "$pm"
+  fi
+
+  printf '### Install\n\n'
+  code_block "$cdp" "$(py_install "$pm" "$root" "$ws")"
+
+  printf '### Type check\n\n'
+  if [[ -n "$checker" ]]; then
+    code_block "$cdp" "$(py_cmd "$pm" "$checker" "$flags")"
+  else
+    printf 'No type checker is configured, so nothing gates types yet. Until one is, type-check the files you changed with the first installed of `basedpyright`, `pyright`, `ty check`, `pyrefly check`:\n\n'
+    code_block "$cdp" "$(py_cmd "$pm" "basedpyright <changed files>" "$flags")"
+  fi
+
+  printf '### Lint\n\n'
+  if toml_has_table "$m" 'tool\.ruff' || [[ -f "$(in_dir "$root" ruff.toml)" || -f "$(in_dir "$root" .ruff.toml)" ]]; then
+    code_block "$cdp" "$(py_cmd "$pm" "ruff check" "$flags")
+$(py_cmd "$pm" "ruff format --check" "$flags")"
+  elif [[ -f "$(in_dir "$root" .flake8)" ]]; then
+    code_block "$cdp" "$(py_cmd "$pm" "flake8" "$flags")"
+  else
+    printf 'No linter configuration detected. Add the project lint command here (`ruff check`, `ruff format --check`).\n\n'
+  fi
+
+  printf '### Test\n\n'
+  if [[ -d "$(in_dir "$root" tests)" || -f "$(in_dir "$root" pytest.ini)" || -f "$(in_dir "$root" conftest.py)" ]] || toml_has_table "$m" 'tool\.pytest'; then
+    code_block "$cdp" "$(py_cmd "$pm" "pytest" "$flags")"
+  else
+    printf 'No pytest setup detected. Add the test command here (`pytest`, `python -m unittest`).\n\n'
+  fi
+
+  if toml_has_table "$m" 'build-system'; then
+    printf '### Build\n\n'
+    case "$pm" in
+      uv) if [[ "$ws" == true ]]; then code_block "$cdp" "uv build --all-packages"; else code_block "$cdp" "uv build"; fi ;;
+      poetry|pdm|hatch) code_block "$cdp" "$pm build" ;;
+      *) code_block "$cdp" "python3 -m build" ;;
+    esac
+  fi
+
+  printf '### Run\n\n'
+  i=0
+  while [[ $i -lt ${#PY_NAME[@]} ]]; do
+    if [[ "${PY_ROOT[$i]}" == "$root" ]]; then
+      udir=$(in_dir "$root" "${PY_DIR[$i]}")
+      if [[ -f "$udir/pyproject.toml" ]]; then
+        while IFS= read -r s; do
+          [[ -z "$s" ]] && continue
+          count=$((count + 1))
+          if [[ "$pm" == uv && "${PY_DIR[$i]}" != "." ]]; then flags="--package ${PY_NAME[$i]}"; else flags=""; fi
+          code_block "$cdp" "$(py_cmd "$pm" "$s --help" "$flags")   # replace --help with the flow under verification"
+        done < <(py_scripts "$udir/pyproject.toml")
+      fi
+    fi
+    i=$((i + 1))
+  done
+  if [[ $count -eq 0 ]]; then
+    if [[ -f "$(in_dir "$root" manage.py)" ]]; then
+      code_block "$cdp" "$(py_cmd "$pm" "python manage.py check" "")   # Django; start the server only for an end-to-end flow"
+    else
+      pkg=""
+      for s in "$(in_dir "$root" src)"/*/__main__.py "$root"/*/__main__.py; do
+        if [[ -f "$s" ]]; then pkg=$(basename "$(dirname "$s")"); break; fi
+      done
+      if [[ -n "$pkg" ]]; then
+        code_block "$cdp" "$(py_cmd "$pm" "python -m $pkg --help" "")   # replace --help with the flow under verification"
+      else
+        printf 'No `[project.scripts]` entry, `manage.py`, or `__main__.py` detected. Add the run command for your entry point here (a server command such as `uvicorn <package>.main:app`, or `python -m <package>`), or verify through the test suite.\n\n'
+      fi
+    fi
+  fi
+}
+
 # --- Verify skill: Luau/Lua section ---
 
 luau_mode() {
@@ -665,6 +890,7 @@ luarocks lint *.rockspec   # when a rockspec exists"
 PROJECT_NAME=""
 if [[ -f Cargo.toml ]]; then PROJECT_NAME=$(cargo_pkg_name Cargo.toml); fi
 if [[ -z "$PROJECT_NAME" && -f package.json ]]; then PROJECT_NAME=$(json_name package.json); fi
+if [[ -z "$PROJECT_NAME" && -f pyproject.toml ]]; then PROJECT_NAME=$(py_project_name pyproject.toml); fi
 if [[ -z "$PROJECT_NAME" && ${#LU_NAME[@]} -gt 0 && "${LU_ROOT[0]}" == "." ]]; then PROJECT_NAME=${LU_NAME[0]}; fi
 PROJECT_NAME="${PROJECT_NAME:-$(basename "$PWD")}"
 
@@ -692,6 +918,7 @@ Claude Code runs this skill before committing. For that check, run the Build, Li
 HEADER
 for r in ${RUST_ROOTS[@]+"${RUST_ROOTS[@]}"}; do verify_rust "$r"; done
 for r in ${TS_ROOTS[@]+"${TS_ROOTS[@]}"}; do verify_ts "$r"; done
+for r in ${PY_ROOTS[@]+"${PY_ROOTS[@]}"}; do verify_python "$r"; done
 for r in ${LUAU_ROOTS[@]+"${LUAU_ROOTS[@]}"}; do verify_luau "$r"; done
 cat <<'FOOTER'
 ## Evidence
@@ -709,7 +936,7 @@ echo "CREATED: .claude/skills/verify/SKILL.md"
 fi
 
 echo ""
-echo "Scaffold complete. Stacks: ${STACKS}. $(( ${#RS_NAME[@]} + ${#TS_NAME[@]} + ${#LU_NAME[@]} )) unit(s) detected."
+echo "Scaffold complete. Stacks: ${STACKS}. $(( ${#RS_NAME[@]} + ${#TS_NAME[@]} + ${#PY_NAME[@]} + ${#LU_NAME[@]} )) unit(s) detected."
 echo ""
 echo "Structure created:"
 echo "  .local/handoff/          — agent communication (agent-handoff)"
