@@ -45,6 +45,12 @@ echo ""
 echo "Installing TypeScript tooling..."
 npm install -g typescript typescript-language-server pnpm
 
+# Python stack profile tooling (uv puts the executables into ~/.local/bin)
+echo ""
+echo "Installing Python tooling..."
+uv tool install basedpyright
+uv tool install ruff
+
 # Verify Claude Code installation
 echo ""
 echo "Claude Code version:"
@@ -96,6 +102,7 @@ echo "  - cargo-outdated (dependency updates)"
 echo "  - mdbook (documentation)"
 echo "  - cargo-machete, cargo-semver-checks, cargo-hack, cargo-expand, fy (fast-yaml), stylua, selene"
 echo "  - luau-lsp, lua-language-server, rokit (Luau stack profile)"
+echo "  - uv, basedpyright, ruff (Python stack profile)"
 echo ""
 echo "Claude Code:"
 echo "  - Version: $(claude --version 2>/dev/null || echo 'Not available')"
@@ -106,7 +113,7 @@ echo "dev-agents Plugin:"
 echo "  - Location: $WORKSPACE"
 echo "  - Agents directory: ./agents/"
 echo "  - Manifest: ./.claude-plugin/plugin.json"
-echo "  - Available agents: 15 (stack profiles: rust, typescript, luau)"
+echo "  - Available agents: 15 (stack profiles: rust, typescript, python, luau)"
 echo ""
 echo "Quick start:"
 echo "  1. Start Claude Code: claude"

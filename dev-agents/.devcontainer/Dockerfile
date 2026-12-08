@@ -62,6 +62,21 @@ RUN set -eux; \
     chmod 0755 /usr/local/bin/lua-language-server; \
     rm -rf "$tmp"
 
+# uv (Python stack profile): pinned release archive, sha256-verified
+ARG UV_VERSION=0.13.7
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64) uv_asset=x86_64-unknown-linux-gnu; uv_sha=c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83 ;; \
+      aarch64) uv_asset=aarch64-unknown-linux-gnu; uv_sha=71279f8d3c67241e807b9d8db872d1bf541579fb9f08b7d1eb1682196d1e57dc ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    tmp="$(mktemp -d)"; \
+    curl -fsSL -o "$tmp/uv.tar.gz" "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${uv_asset}.tar.gz"; \
+    printf '%s  %s\n' "$uv_sha" "$tmp/uv.tar.gz" | sha256sum -c -; \
+    tar -xzf "$tmp/uv.tar.gz" -C /usr/local/bin --strip-components=1 "uv-${uv_asset}/uv" "uv-${uv_asset}/uvx"; \
+    chmod 0755 /usr/local/bin/uv /usr/local/bin/uvx; \
+    rm -rf "$tmp"
+
 # Create a non-root user
 ARG USERNAME=vscode
 ARG USER_UID=1000
