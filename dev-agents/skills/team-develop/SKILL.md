@@ -1,6 +1,6 @@
 ---
 name: team-develop
-description: "Orchestrate Rust, TypeScript, and Luau/Lua development using agent teams with peer-to-peer communication: classify the task into a chain, spawn specialist teammates, run the fix-review cycle, commit and open a PR. Requires CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1; CLAUDE_CODE_ENABLE_TODO_TOOLS=1 enables shared task-list coordination on Claude Code 2.1.233+."
+description: "Orchestrate Rust, TypeScript, Python, and Luau/Lua development using agent teams with peer-to-peer communication: classify the task into a chain, spawn specialist teammates, run the fix-review cycle, commit and open a PR. Requires CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1; CLAUDE_CODE_ENABLE_TODO_TOOLS=1 enables shared task-list coordination on Claude Code 2.1.233+."
 when_to_use: "'create dev team', 'start team development', 'launch agent team', 'team workflow', 'collaborative development', 'implement this with the team'."
 argument-hint: "[task-description]"
 allowed-tools: Bash(printenv *), Bash(git branch *), Bash(git status *), Bash(test *), Bash(echo *), Bash(wc *), Bash(tr *)
@@ -25,6 +25,7 @@ You act as **team lead**. Coordinate specialist agents to implement the task.
 - Cargo.toml: !`test -f Cargo.toml && echo present || echo missing`
 - tsconfig.json: !`test -f tsconfig.json && echo present || echo missing`
 - package.json: !`test -f package.json && echo present || echo missing`
+- Python markers: !`test -f pyproject.toml -o -f setup.py -o -f setup.cfg -o -f requirements.txt -o -f Pipfile && echo present || echo missing`
 - Luau/Lua markers: !`test -f default.project.json -o -f wally.toml -o -f pesde.toml -o -f .luaurc -o -f .luarc.json -o -f selene.toml -o -f stylua.toml && echo present || echo missing`
 
 Check the values above before spawning anything. STOP and tell the user when:
@@ -33,9 +34,9 @@ Check the values above before spawning anything. STOP and tell the user when:
 2. Session kind starts with `sdk` (`claude -p` reports `sdk-cli`) — a non-interactive session, where agent teams never form: a named spawn runs as an ordinary subagent and cannot reach `team-lead`
 3. Current branch is `main`/`master` — create a feature branch first
 4. Uncommitted changes is not `0` — the working tree must be clean (a `task-loop` resume may carry `progress.json` and the `in_progress` task's files: list them to the user and continue)
-5. Cargo.toml, tsconfig.json, package.json, and the Luau/Lua markers are all `missing` — no supported stack (monorepo with manifests only in subdirectories: ask the user which stack to pass)
+5. Cargo.toml, tsconfig.json, package.json, the Python markers, and the Luau/Lua markers are all `missing` — no supported stack (monorepo with manifests only in subdirectories: ask the user which stack to pass)
 
-**Stack**: derive `{stack}` from the markers — `Cargo.toml` → `rust`; `tsconfig.json` or `package.json` → `typescript`; Luau/Lua markers → `luau`; several → all of them, comma-separated (`rust,typescript`; a roblox-ts project is `typescript,luau`). Narrow it when the task clearly touches one language only. State it next to the detected chain in Step 0; every spawn prompt carries it (see the Spawn Template), so teammates skip their own detection.
+**Stack**: derive `{stack}` from the markers — `Cargo.toml` → `rust`; `tsconfig.json` or `package.json` → `typescript`; Python markers → `python`; Luau/Lua markers → `luau`; several → all of them, comma-separated (`rust,typescript`; a PyO3/maturin project is `rust,python`; a roblox-ts project is `typescript,luau`). Narrow it when the task clearly touches one language only. State it next to the detected chain in Step 0; every spawn prompt carries it (see the Spawn Template), so teammates skip their own detection.
 
 Agent teams never form in non-interactive sessions (`claude -p`, SDK): a named spawn there runs as an ordinary subagent. Do not run this skill headless. The session kind comes from an undocumented variable, so any other value, `unknown` included, does not prove the session is interactive.
 
@@ -517,11 +518,11 @@ TaskUpdate(taskId: "commit",     addBlockedBy: ["re-review"])
 Spawn order:
 
 1. `Agent(subagent_type: "dev-agents:tech-writer", name: "writer", ...)` — write/edit docs. WAIT for handoff. The writer (not developer) handles fix-issues; reassign ownership in the fix-review cycle (Step 8) accordingly.
-2. `Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer", ...)` — verify accuracy against current code, run the stack profile's doc gate (e.g. `cargo doc --no-deps` without broken intra-doc links and passing doc-tests for Rust, a TypeDoc/`tsc` build for TypeScript, the Luau type check for Luau). WAIT.
+2. `Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer", ...)` — verify accuracy against current code, run the stack profile's doc gate (e.g. `cargo doc --no-deps` without broken intra-doc links and passing doc-tests for Rust, a TypeDoc/`tsc` build for TypeScript, the docs build or the type check plus doctests for Python, the Luau type check for Luau). WAIT.
 3. Fix-review cycle (Step 8) — but route fix messages to `writer` instead of `developer`.
 4. Commit (Step 9), shutdown (Step 10).
 
-If the change is API-doc-only and includes new runnable examples (Rust doctests), also spawn `Agent(testing-engineer)` between writer and reviewer to confirm they pass (`cargo test --doc`).
+If the change is API-doc-only and includes new runnable examples (Rust doctests, Python doctests), also spawn `Agent(testing-engineer)` between writer and reviewer to confirm they pass (`cargo test --doc`, `pytest --doctest-modules`).
 
 ### Workflow: Dependency Bump
 
@@ -529,7 +530,7 @@ If the change is API-doc-only and includes new runnable examples (Rust doctests)
 
 | Task | Owner | Description |
 |---|---|---|
-| update | developer | Apply bump in the manifest (`Cargo.toml`, `package.json`, `wally.toml`, `pesde.toml`, `*.rockspec`), regenerate the lockfile, resolve compile and type errors |
+| update | developer | Apply bump in the manifest (`Cargo.toml`, `package.json`, `pyproject.toml`, `wally.toml`, `pesde.toml`, `*.rockspec`), regenerate the lockfile, resolve compile and type errors |
 | audit | security | Dependency audit from the stack profile (`cargo deny check` / `cargo audit`, `npm audit` / `pnpm audit`): new advisories (RUSTSEC, GHSA), yanked or deprecated packages, and the post-quantum check from `toolchain.md` when the bump touches a cryptographic dependency |
 | validate-tests | tester | Run full workspace test suite, integration tests, doctests |
 | validate-critique | impl-critic | **Adversarial critique of API-breakage adapters: incorrect migration, behavior drift, missed edge cases (MANDATORY)** |
