@@ -147,7 +147,7 @@ GitHub mechanics — issue types, relations, statuses, duplicate search, closing
 
 ## Environment
 - Version: [project version or commit]
-- Toolchain / runtime: [e.g. rustc 1.90, Node.js 22.x, package manager version]
+- Toolchain / runtime: [e.g. rustc 1.90, Node.js 22.x, Python 3.13, package manager version]
 - Features / config: [feature flags, build mode, relevant config]
 
 ## Logs / Evidence
