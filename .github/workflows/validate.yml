@@ -43,6 +43,7 @@ jobs:
           set -euo pipefail
           bash .github/scripts/test-hooks.sh
           bash .github/scripts/test-hooks-rules.sh
+          bash .github/scripts/test-handoff-gate.sh
           bash .github/scripts/test-docs-acceptance.sh
           bash bench/selftest.sh
 
