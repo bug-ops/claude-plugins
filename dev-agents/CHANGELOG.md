@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-12-13
+
+### Added
+
+- `go` stack profile: toolchain, per-role rules, audit checklists, CI/CD, release, and init references for Go modules and `go.work` workspaces.
+- Go type safety: a golangci-lint v2 baseline that closes Go's escape hatches (unchecked type assertions, non-exhaustive enum and sum-type switches, ignored errors, `nil, nil` returns) and accepts only `//nolint:<linter> // <reason>`.
+- Go language server through `scripts/go-lsp.sh`: gopls pinned by the `tool` directive, on `PATH`, or in `GOBIN`/`GOPATH/bin`, with staticcheck checks on.
+- Stack detection, orchestration preflights, and `init-project` recognize Go projects (`go.mod`, `go.work`); the scaffolded `verify` skill runs vet, golangci-lint, and `go test -race`.
+- Guard hook rule 4 checks Go module paths in `go get` and `go install <pkg>@<version>` against the Go module proxy and warns on `require` lines added by hand to `go.mod`.
+- Devcontainer: Go toolchain, gopls, govulncheck, and golangci-lint.
+
+### Changed
+
+- Agent and skill descriptions name Go next to Rust, TypeScript, Python, and Luau/Lua.
+- `plugin.json`: `proxy.golang.org` joins `network.hosts` for the guard hook's lookups.
+
 ## [3.5.0] - 2026-12-13
 
 ### Added
