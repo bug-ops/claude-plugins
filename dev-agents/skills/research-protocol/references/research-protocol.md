@@ -158,7 +158,7 @@ For projects with direct competitors rather than reference libraries:
 2. Check for an existing issue, then file each gap with the `competitor-gap` label (plus priority and `enhancement`), naming the competitor and the feature.
 3. Record competitor, date, and gaps (or "no gaps") in the journal.
 4. A competitor is exhausted when a comparison yields no new gaps and every earlier gap is filed, fixed, or `wontfix`.
-5. When all competitors are exhausted, search for a new analogue (GitHub, package registries such as crates.io, npm, PyPI, directories) that is actively maintained and overlaps in function. Record it in the competitor list at `.local/testing/playbooks/competitive-parity.md` (the tracked CI rules file stays untouched) and run the analysis on it immediately. If none qualifies, note the search date and queries in the journal and retry later.
+5. When all competitors are exhausted, search for a new analogue (GitHub, package registries such as crates.io, npm, PyPI, pkg.go.dev, directories) that is actively maintained and overlaps in function. Record it in the competitor list at `.local/testing/playbooks/competitive-parity.md` (the tracked CI rules file stays untouched) and run the analysis on it immediately. If none qualifies, note the search date and queries in the journal and retry later.
 
 ## CVE and Vulnerability-Class Sweep (optional, monthly)
 

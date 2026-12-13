@@ -65,6 +65,18 @@
       ".pyi": "python"
     }
   },
+  "go": {
+    "command": "bash",
+    "args": [
+      "${CLAUDE_PLUGIN_ROOT}/scripts/go-lsp.sh"
+    ],
+    "extensionToLanguage": {
+      ".go": "go"
+    },
+    "initializationOptions": {
+      "staticcheck": true
+    }
+  },
   "luau": {
     "command": "bash",
     "args": [

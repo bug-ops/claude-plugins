@@ -32,6 +32,7 @@ body='{}'
 code=200
 case $url in
   *zzz-neterr*) exit 6 ;;
+  *proxy.golang.org/*[A-Z]*) body='bad request: invalid escaped module path' code=404 ;;
   *zzz-missing*) body='' code=404 ;;
 esac
 printf '%s' "$body" >"$out"
@@ -51,9 +52,10 @@ EOF
 
 extra_env=()
 py_unset=(-u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL -u PIP_CONFIG_FILE -u UV_INDEX -u UV_DEFAULT_INDEX -u UV_INDEX_URL -u UV_EXTRA_INDEX_URL -u UV_CONFIG_FILE -u XDG_CONFIG_HOME -u VIRTUAL_ENV)
+go_unset=(-u GOPROXY -u GOPRIVATE -u GONOPROXY -u GONOSUMDB -u GOENV)
 
 run() {
-  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent \
+  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${go_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent \
     bash "$guard" <<<"$1"
 }
 
@@ -200,6 +202,26 @@ printf '[[tool.uv.index]]\nname = "corp"\nurl = "https://example.invalid/simple"
 expect allow "rule 4 project with an alternative Python index is skipped" "$(pypi 'uv add zzz-missing-pkg')"
 rm "$repo/pyproject.toml"
 
+# Rule 4: Go modules
+gomod() { payload Bash "$(cmd_in "$1")" "$repo"; }
+expect deny "rule 4 go get of a missing module" "$(gomod 'go get example.com/zzz-missing-mod@v1.2.3')"
+expect deny "rule 4 go get -u with several modules" "$(gomod 'go get -u golang.org/x/mod github.com/zzz-missing-org/repo')"
+expect deny "rule 4 go get -tool" "$(gomod 'go get -tool github.com/zzz-missing-org/repo/cmd/tool')"
+expect deny "rule 4 go install pkg@version" "$(gomod 'go install github.com/zzz-missing-org/repo/cmd/x@latest')"
+expect deny "rule 4 go get with a build flag value" "$(gomod 'go get -tags zzz-tag -modfile go.alt.mod example.com/zzz-missing-mod')"
+expect deny "rule 4 go get behind env" "$(gomod 'env GOFLAGS=-mod=mod go get example.com/zzz-missing-mod')"
+expect allow "rule 4 go package path resolves to its module prefix" "$(gomod 'go get example.com/zzz-mod/zzz-missing-sub/pkg')"
+expect allow "rule 4 go module paths are case-encoded for the proxy" "$(gomod 'go get github.com/Zzz-Owner/Repo@v1.0.0')"
+expect allow "rule 4 go install without @version builds a local package" "$(gomod 'go install example.com/zzz-missing-mod/cmd/x')"
+expect allow "rule 4 go local paths, all, std, patterns, and @none are not registry names" \
+  "$(gomod 'go get ./zzz-missing ../zzz-missing all std cmd example.com/zzz-missing/... example.com/zzz-missing-mod@none && go install ./cmd/...@latest')"
+expect allow "rule 4 go path without a dot in the first element is not a proxy module" "$(gomod 'go get zzz-missing/pkg')"
+expect allow "rule 4 go flag values are not modules" "$(gomod 'go get -modfile example.com/zzz-missing-mod golang.org/x/mod')"
+extra_env=('GOPRIVATE=example.com/zzz-*')
+expect allow "rule 4 go module matching GOPRIVATE is skipped" "$(gomod 'go get example.com/zzz-missing-mod/pkg')"
+expect deny "rule 4 GOPRIVATE skips only matching modules" "$(gomod 'go get github.com/zzz-missing-org/repo')"
+extra_env=()
+
 # Review fixes: agent memory in the project, symlink '..', CRLF marker, case folding
 mkdir -p "$repo/.claude/agent-memory-local/r" "$repo/.claude/agent-memory/r" "$work/out"
 touch "$repo/.claude/agent-memory-local/r/MEMORY.md" "$repo/.claude/agent-memory/r/MEMORY.md"
@@ -312,6 +334,25 @@ expect deny "S10 PIP_INDEX_URL set to PyPI keeps rule 4 on" "$(pypi 'pip install
 extra_env=(UV_DEFAULT_INDEX=https://example.invalid/simple)
 expect allow "S10 UV_DEFAULT_INDEX turns rule 4 off" "$(pypi 'uv add zzz-missing-pkg')"
 extra_env=()
+extra_env=(GOPROXY=off)
+expect allow "S10 GOPROXY=off turns rule 4 off for Go" "$(gomod 'go get example.com/zzz-missing-mod')"
+extra_env=(GOPROXY=direct)
+expect allow "S10 GOPROXY=direct turns rule 4 off for Go" "$(gomod 'go get example.com/zzz-missing-mod')"
+extra_env=('GOPROXY=https://goproxy.example.invalid,direct')
+expect allow "S10 another GOPROXY turns rule 4 off for Go" "$(gomod 'go get example.com/zzz-missing-mod')"
+extra_env=('GOPROXY=https://proxy.golang.org,direct')
+expect deny "S10 the default GOPROXY keeps rule 4 on" "$(gomod 'go get example.com/zzz-missing-mod')"
+extra_env=('GONOPROXY=*.invalid,example.com/zzz-missing-mod')
+expect allow "S10 GONOPROXY pattern list skips the module" "$(gomod 'go get example.com/zzz-missing-mod/sub')"
+printf 'GOPROXY=https://goproxy.example.invalid\n' >"$work/goenv"
+extra_env=(GOENV="$work/goenv")
+expect allow "S10 GOPROXY set with go env -w turns rule 4 off" "$(gomod 'go get example.com/zzz-missing-mod')"
+printf 'GONOSUMDB=example.com\n' >"$work/goenv"
+expect allow "S10 GONOSUMDB from the GOENV file skips the module" "$(gomod 'go get example.com/zzz-missing-mod')"
+extra_env=(GOENV="$work/goenv" GOPROXY=https://proxy.golang.org GONOSUMDB=other.invalid)
+expect deny "S10 the environment overrides the GOENV file" "$(gomod 'go get example.com/zzz-missing-mod')"
+extra_env=()
+rm "$work/goenv"
 
 manifest() { payload Write "$(jq -nc --arg p "$repo/$1" --arg c "$2" '{file_path: $p, content: $c}')" "$repo"; }
 expect_warning yes "M5 hand-added missing crate warns" \
@@ -338,5 +379,19 @@ expect_warning no "M5 requirements options, paths, and comments are not looked u
   "$(manifest requirements.txt $'-r zzz-missing.txt\n-e ./zzz-missing\n./zzz-missing\n# zzz-missing\n')"
 expect_warning no "M5 requirements file with its own index is not looked up" \
   "$(manifest requirements.txt $'--extra-index-url https://example.invalid/simple\nzzz-missing-req==1.0\n')"
+expect_warning yes "M5 hand-added missing go.mod require warns" \
+  "$(manifest go.mod $'module example.com/app\n\ngo 1.25\n\nrequire (\n\tgolang.org/x/mod v0.44.0\n\texample.com/zzz-missing-mod v1.0.0 // indirect\n)\n')"
+expect_warning yes "M5 single-line go.mod require warns" \
+  "$(manifest go.mod $'module example.com/app\n\nrequire example.com/zzz-missing-mod v1.0.0\n')"
+expect_warning yes "M5 go.mod tool block line warns" \
+  "$(manifest go.mod $'module example.com/app\n\ntool (\n\texample.com/zzz-missing-mod/cmd/x\n)\n')"
+expect_warning yes "M5 single-line go.mod tool warns" \
+  "$(manifest go.mod $'module example.com/app\n\ntool example.com/zzz-missing-mod/cmd/x\n')"
+expect_warning no "M5 go.mod module, replace, exclude, and retract lines are not looked up" \
+  "$(manifest go.mod $'module example.com/zzz-missing-app\n\ngo 1.25\n\ntoolchain go1.25.1\n\nreplace example.com/zzz-missing-a v1.0.0 => ../a\n\nexclude (\n\texample.com/zzz-missing-b v1.0.0\n)\n\nexclude example.com/zzz-missing-c v1.0.0\n\nretract v1.0.0\n')"
+extra_env=(GOPRIVATE=example.com)
+expect_warning no "M5 go.mod require of a GOPRIVATE module is not looked up" \
+  "$(manifest go.mod $'module example.com/app\n\nrequire example.com/zzz-missing-mod v1.0.0\n')"
+extra_env=()
 
 exit "$status"

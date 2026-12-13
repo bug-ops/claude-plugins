@@ -77,6 +77,21 @@ RUN set -eux; \
     chmod 0755 /usr/local/bin/uv /usr/local/bin/uvx; \
     rm -rf "$tmp"
 
+# Go toolchain (Go stack profile): pinned release archive, sha256-verified
+ARG GO_VERSION=1.27.5
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64) go_arch=amd64; go_sha=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;; \
+      aarch64) go_arch=arm64; go_sha=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    tmp="$(mktemp -d)"; \
+    curl -fsSL -o "$tmp/go.tar.gz" "https://go.dev/dl/go${GO_VERSION}.linux-${go_arch}.tar.gz"; \
+    printf '%s  %s\n' "$go_sha" "$tmp/go.tar.gz" | sha256sum -c -; \
+    tar -xzf "$tmp/go.tar.gz" -C /usr/local; \
+    rm -rf "$tmp"
+ENV PATH=/usr/local/go/bin:$PATH
+
 # Create a non-root user
 ARG USERNAME=vscode
 ARG USER_UID=1000

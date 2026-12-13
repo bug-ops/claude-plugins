@@ -13,11 +13,22 @@
 #   3. A resolved dev-agents role may not run `git commit` or `git push` (only the lead commits).
 #   4. `cargo add`, `npm|pnpm|yarn|bun add|install|i`, `wally|pesde add`, and the Python installs
 #      (`uv add`, `uv pip|tool install`, `pip install`, `python -m pip install`, `poetry|pdm add`,
-#      `pipenv|pipx install`, also behind `uv|poetry|pdm|pipenv|hatch run`) of a plain registry
-#      name are denied when the package does not exist in its registry (slopsquatting guard).
-#      An existing crates.io, npm, or PyPI package younger than DEV_AGENTS_DEP_MIN_AGE_DAYS (30) or
-#      with fewer than DEV_AGENTS_DEP_MIN_DOWNLOADS (100) recent downloads only warns. Hand-edited
-#      manifests only produce warnings. Network errors allow with a warning.
+#      `pipenv|pipx install`, also behind `uv|poetry|pdm|pipenv|hatch run`), `go get`, and
+#      `go install <pkg>@<version>` of a plain registry name are denied when the package does not
+#      exist in its registry (slopsquatting guard). An existing crates.io, npm, PyPI, or Go module
+#      younger than DEV_AGENTS_DEP_MIN_AGE_DAYS (30) or with fewer than DEV_AGENTS_DEP_MIN_DOWNLOADS
+#      (100) recent downloads only warns. Hand-edited manifests (go.mod `require` and `tool` lines
+#      included) only produce warnings. Network errors allow with a warning.
+#      Go: a path argument is a package path, so proxy.golang.org is asked for it and then for its
+#      shorter prefixes (at least host/owner/repo on github.com, gitlab.com, bitbucket.org); the
+#      first one found is the module. Local paths, `all`/`std`/`cmd`, `...` patterns, `@none`, and
+#      paths whose first element has no dot are skipped. Age is the time of the lowest tagged
+#      version (numeric sort of major.minor.patch, pre-release suffixes ignored), or of @latest
+#      when only pseudo-versions exist. Go publishes no download counts: no download check.
+#      GOPROXY, GOPRIVATE, GONOPROXY, and GONOSUMDB are read from the environment, then from the
+#      GOENV file (`go env -w`); `go` itself is not run. GOPROXY other than proxy.golang.org (with
+#      an optional `,direct`) skips the check, and so does a path matching a GOPRIVATE, GONOPROXY,
+#      or GONOSUMDB pattern.
 #
 # Rules 3 and 4 read the command through a small shell tokenizer (quotes, heredocs, `$(...)`,
 # backticks, `bash -c`, `eval`, and the `env`/`sudo`/`xargs`/... prefixes, including every wrapper
@@ -249,6 +260,7 @@ valid_name() {
     npm) [[ $2 =~ ^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$ && $2 != *..* && $2 != *.tgz && $2 != *.tar && $2 != *.tar.gz && $2 != *.zip ]] ;;
     wally | pesde) [[ $2 =~ ^[a-z0-9_-]+/[a-z0-9_-]+$ ]] ;;
     pypi) [[ $2 =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$ && $2 != *.whl && $2 != *.zip && $2 != *.tar.gz && $2 != *.tar.bz2 && $2 != *.egg ]] ;;
+    go) [[ $2 =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/[A-Za-z0-9._~+-]+)*$ && $2 != *..* && ( $2 == */* || $2 != *.go ) ]] ;;
     *) return 1 ;;
   esac
 }
@@ -263,8 +275,14 @@ manifest_registry() {
     wally.toml) echo wally ;;
     pesde.toml) echo pesde ;;
     pyproject.toml | requirements*.txt | requirements*.in) echo pypi ;;
+    go.mod) echo go ;;
   esac
 }
+
+# go.mod: the opening line of a block, a require line (bare inside a require block), a tool line.
+go_mod_block='^[[:space:]]*([a-z]+)[[:space:]]*\([[:space:]]*(//.*)?$'
+go_mod_require='^[[:space:]]*(require[[:space:]]+)?([^[:space:]()]+)[[:space:]]+v[0-9][^[:space:]]*[[:space:]]*(//.*)?$'
+go_mod_tool='^[[:space:]]*(tool[[:space:]]+)?([^[:space:]()]+)[[:space:]]*(//.*)?$'
 
 # PEP 508 requirement strings: quoted with a version specifier or extras (pyproject.toml arrays),
 # or a whole line of a requirements file. Bare quoted names are skipped: keyword and lint-rule
@@ -286,7 +304,7 @@ pypi_manifest_names() {
 }
 
 warn_manifest_edit() {
-  local target=$1 root=$2 base kind old new line name names value checked=0
+  local target=$1 root=$2 base kind old new line name names value checked=0 go_block=""
   base=$(basename "$target")
   kind=$(manifest_registry "$base")
   [[ -n $kind ]] || return 0
@@ -298,6 +316,22 @@ warn_manifest_edit() {
   while IFS= read -r line; do
     if [[ $kind == pypi ]]; then
       names=$(pypi_manifest_names "$base" "$line")
+    elif [[ $kind == go ]]; then
+      names=""
+      if [[ $line =~ $go_mod_block ]]; then
+        go_block=${BASH_REMATCH[1]}
+        continue
+      fi
+      if [[ $line =~ ^[[:space:]]*\) ]]; then
+        go_block=""
+        continue
+      fi
+      # An Edit may hold bare require lines without their block header: an unknown block counts as require.
+      if [[ $line =~ $go_mod_require ]] && [[ -n ${BASH_REMATCH[1]} || $go_block == "" || $go_block == require ]]; then
+        names=${BASH_REMATCH[2]}
+      elif [[ $line =~ $go_mod_tool ]] && [[ -n ${BASH_REMATCH[1]} || $go_block == tool ]]; then
+        names=${BASH_REMATCH[2]}
+      fi
     else
       [[ $line =~ $dep_key_regex ]] || continue
       names=${BASH_REMATCH[1]}
@@ -311,6 +345,7 @@ warn_manifest_edit() {
     grep -qxF -- "$line" <<<"$old" && continue
     while IFS= read -r name; do
       valid_name "$kind" "$name" || continue
+      [[ $kind == go ]] && go_private "$name" && continue
       checked=$((checked + 1))
       ((checked > MAX_DEP_CHECKS)) && break 2
       registry_lookup "$kind" "$name"
@@ -338,6 +373,10 @@ registry_lookup() {
   local kind=$1 name=$2 url
   REG_STATUS=unknown
   ((SECONDS <= LOOKUP_BUDGET_SECONDS)) || return 0
+  if [[ $kind == go ]]; then
+    go_lookup "$name"
+    return 0
+  fi
   case $kind in
     cargo) url="https://crates.io/api/v1/crates/$name" ;;
     npm) url="https://registry.npmjs.org/$name" ;;
@@ -357,9 +396,69 @@ registry_lookup() {
   return 0
 }
 
+# Module path in the proxy's case encoding: each uppercase letter becomes `!` + its lowercase.
+go_escape() { printf '%s' "$1" | sed -E 's/([A-Z])/!\1/g' | tr '[:upper:]' '[:lower:]'; }
+
+# Sets REG_STATUS for a Go package path: the module is its longest prefix the proxy knows.
+go_lookup() {
+  local mod=$1 min=2 slashes
+  case $mod in github.com/* | gitlab.com/* | bitbucket.org/*) min=3 ;; esac
+  while ((SECONDS <= LOOKUP_BUDGET_SECONDS)); do
+    http_get "https://proxy.golang.org/$(go_escape "$mod")/@v/list" || return 0
+    case $HTTP_CODE in
+      200)
+        REG_STATUS=exists
+        registry_maturity go "$mod"
+        rm -f "$HTTP_BODY"
+        return 0 ;;
+      404 | 410) rm -f "$HTTP_BODY" ;;
+      *)
+        rm -f "$HTTP_BODY"
+        return 0 ;;
+    esac
+    slashes=${mod//[^\/]/}
+    if ((${#slashes} + 1 <= min)); then
+      REG_STATUS=missing
+      return 0
+    fi
+    mod=${mod%/*}
+  done
+}
+
+# Prints a Go setting the way `go env` resolves it: the environment, then the GOENV file.
+go_env() {
+  local f=${GOENV:-} line v=""
+  if [[ -n ${!1:-} ]]; then
+    echo "${!1}"
+    return 0
+  fi
+  [[ $f == off ]] && return 0
+  if [[ -z $f ]]; then
+    if [[ $OSTYPE == darwin* ]]; then f="$HOME/Library/Application Support/go/env"; else f="${XDG_CONFIG_HOME:-$HOME/.config}/go/env"; fi
+  fi
+  [[ -f $f ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line == "$1="* ]] && v=${line#*=}
+  done <"$f"
+  echo "$v"
+}
+
+# True when a Go path matches a GOPRIVATE, GONOPROXY, or GONOSUMDB glob (the path or a prefix of it).
+go_private() {
+  local p pats
+  IFS=, read -r -a pats <<<"$(go_env GOPRIVATE),$(go_env GONOPROXY),$(go_env GONOSUMDB)"
+  for p in "${pats[@]}"; do
+    p=${p//[[:space:]]/}
+    [[ -n $p ]] || continue
+    # shellcheck disable=SC2053 # $p is a glob pattern on purpose
+    [[ $1 == $p || $1 == $p/* ]] && return 0
+  done
+  return 1
+}
+
 # Warns only on positive evidence: a missing field in a 200 response never warns.
 registry_maturity() {
-  local kind=$1 name=$2 created dl="" dl_url="" dl_filter="" window min_age min_dl age unverified=0
+  local kind=$1 name=$2 created dl="" dl_url="" dl_filter="" window min_age min_dl age unverified=0 ver info
   case $kind in
     cargo)
       created=$(jq -r '.crate.created_at // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null)
@@ -375,6 +474,14 @@ registry_maturity() {
       dl_url="https://pypistats.org/api/packages/$(pypi_normalize "$name")/recent"
       dl_filter='.data.last_month // empty'
       window="the last month (pypistats.org)" ;;
+    go)
+      ver=$(grep -E '^v[0-9]' "$HTTP_BODY" | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)
+      rm -f "$HTTP_BODY"
+      info=@latest
+      [[ -n $ver ]] && info="@v/$(go_escape "v$ver").info"
+      HTTP_CODE=""
+      if ((SECONDS <= LOOKUP_BUDGET_SECONDS)); then http_get "https://proxy.golang.org/$(go_escape "$name")/$info"; fi
+      [[ $HTTP_CODE == 200 ]] && created=$(jq -r '.Time // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null) ;;
     *) return 0 ;;
   esac
   if [[ -n $dl_url ]]; then
@@ -445,6 +552,8 @@ pypi_file_sets_index() {
   return 1
 }
 
+default_goproxy='^(https://)?proxy\.golang\.org/?([,|]direct)?$'
+
 # True when the project, the user, or the environment configures a non-default registry.
 # $3 (pypi only): the directory the search for project files starts from, default the root.
 has_alt_registry() {
@@ -477,6 +586,9 @@ has_alt_registry() {
         "$HOME/Library/Application Support/pip/pip.conf" /etc/pip.conf /etc/xdg/pip/pip.conf \
         "/Library/Application Support/pip/pip.conf" "$cfg/uv/uv.toml" /etc/uv/uv.toml \
         "$cfg/pdm/config.toml" "$HOME/Library/Application Support/pdm/config.toml" ;;
+    go)
+      d=$(go_env GOPROXY)
+      [[ -n $d && ! $d =~ $default_goproxy ]] ;;
     *) return 1 ;;
   esac
 }
@@ -485,6 +597,9 @@ value_flags=" -F --features -p --package --rename --manifest-path --target -t --
 
 # Options of the Python installers that take a separate value (uv 0.13, pip 26, Poetry 2, PDM 2, pipenv, pipx).
 py_value_flags=" -r --requirement --requirements --requirements-from-script -c --constraint --constraints --override --overrides --excludes -b --build-constraint --build-constraints -e --editable --no-editable-package -t --target --prefix --root --src -i --index-url --extra-index-url --index --default-index -f --find-links --pypi-mirror --source -p --python --python-version --python-platform --platform --implementation --abi -G --group --no-group --only-group --upgrade-group -E --extra --extras --no-extra --optional --categories -m --marker --markers --package --script --bounds --rev --tag --branch --no-install-package --index-strategy --keyring-provider -P --upgrade-package --upgrade-strategy --resolution --resolver --prerelease --prerelease-package --fork-strategy --exclude-newer --exclude-newer-package --uploaded-prior-to --cooldown --no-sources-package --reinstall-package --refresh-package --link-mode -C --config-setting --config-settings --config-settings-package --no-build-isolation-package --no-build-package --no-binary-package --no-binary --only-binary --all-releases --only-final --cache-dir --color --allow-insecure-host --directory --project --config-file --cert --client-cert --trusted-host --proxy --retries --resume-retries --timeout --exists-action --log --progress-bar --root-user-action --report --use-feature --use-deprecated --output-format --output --torch-backend -w --with --with-requirements --with-editable --with-executables-from --env-file -L --lockfile -k --skip --venv --extra-pip-args --pip-args --include-resources-from --suffix --fetch-python --preinstall --app --backend "
+
+# Go build flags that take a separate value (go 1.25).
+go_value_flags=" -C -modfile -mod -tags -ldflags -gcflags -asmflags -gccgoflags -toolexec -overlay -pgo -pkgdir -p -o -compiler -installsuffix -covermode -coverpkg -exec "
 
 value_flag() {
   [[ $2 != *=* ]] || return 1
@@ -496,6 +611,7 @@ value_flag() {
   esac
   case $1 in
     uv | pip | poetry | pdm | pipenv | pipx) [[ $py_value_flags == *" $2 "* ]] ;;
+    go) [[ $go_value_flags == *" $2 "* ]] ;;
     *) [[ $value_flags == *" $2 "* ]] ;;
   esac
 }
@@ -523,6 +639,7 @@ plain_dep_names() {
     "wally add") kind=wally ;;
     "pesde add") kind=pesde ;;
     "uv add" | "pip install" | "poetry add" | "pdm add" | "pipenv install" | "pipx install") kind=pypi ;;
+    "go get" | "go install") kind=go ;;
     "uv pip" | "uv tool")
       [[ ${words[j + 1]:-} == install ]] || return 0
       j=$((j + 1))
@@ -550,6 +667,11 @@ plain_dep_names() {
     fi
     [[ ${lits[k]} == 1 && $w != *:* ]] || continue
     [[ $kind == pypi && $w == */* ]] && continue
+    if [[ $kind == go ]]; then
+      [[ $w == ./* || $w == ../* || $w == /* || $w == *...* || $w == *@none ]] && continue
+      # Only `go install pkg@version` fetches from the proxy; without @ it builds a local package.
+      [[ $sub == install && $w != *@* ]] && continue
+    fi
     name=$(strip_version "$kind" "$w")
     valid_name "$kind" "$name" && dep_names+=("$name")
   done
@@ -596,8 +718,8 @@ fuzzy() { # <word> -> regex matching the word with quote or backslash noise betw
 }
 re_git=$(fuzzy git)
 re_subcmd="($(fuzzy commit)|$(fuzzy push))"
-re_mgr="(^|[^[:alnum:]_-])($(fuzzy cargo)|$(fuzzy npm)|$(fuzzy pnpm)|$(fuzzy yarn)|$(fuzzy bun)|$(fuzzy wally)|$(fuzzy pesde)|$(fuzzy uv)|$(fuzzy pip)[0-9.]*|$(fuzzy poetry)|$(fuzzy pdm)|$(fuzzy pipenv)|$(fuzzy pipx))([^[:alnum:]_-]|\$)"
-re_verb="(^|[^[:alnum:]_-])($(fuzzy add)|$(fuzzy install)|$(fuzzy i))([^[:alnum:]_-]|\$)"
+re_mgr="(^|[^[:alnum:]_-])($(fuzzy cargo)|$(fuzzy npm)|$(fuzzy pnpm)|$(fuzzy yarn)|$(fuzzy bun)|$(fuzzy wally)|$(fuzzy pesde)|$(fuzzy uv)|$(fuzzy pip)[0-9.]*|$(fuzzy poetry)|$(fuzzy pdm)|$(fuzzy pipenv)|$(fuzzy pipx)|$(fuzzy go))([^[:alnum:]_-]|\$)"
+re_verb="(^|[^[:alnum:]_-])($(fuzzy add)|$(fuzzy install)|$(fuzzy i)|$(fuzzy get))([^[:alnum:]_-]|\$)"
 
 tok_nest=0
 interp_depth=0
@@ -992,7 +1114,7 @@ tok_emit() {
     git) [[ -n $role ]] && tok_git_rule "$i" ;;
     bash | sh | zsh | dash) tok_shell "$i" ;;
     eval) tok_string "${words[*]:i+1}" ;;
-    cargo | npm | pnpm | yarn | bun | wally | pesde | uv | pip | pip[0-9]* | poetry | pdm | pipenv | pipx) tok_deps "$i" ;;
+    cargo | npm | pnpm | yarn | bun | wally | pesde | uv | pip | pip[0-9]* | poetry | pdm | pipenv | pipx | go) tok_deps "$i" ;;
     python | python[0-9]* | py) tok_python "$i" ;;
   esac
   return 0
@@ -1044,6 +1166,7 @@ tok_deps() {
   ((${#dep_names[@]} > 0)) || return 0
   has_alt_registry "$dep_kind" "$root" "$cwd" && return 0
   for name in "${dep_names[@]}"; do
+    [[ $dep_kind == go ]] && go_private "$name" && continue
     dep_checks=$((dep_checks + 1))
     ((dep_checks <= MAX_DEP_CHECKS)) || return 0
     registry_lookup "$dep_kind" "$name"
