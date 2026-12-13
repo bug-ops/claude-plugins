@@ -1,6 +1,6 @@
 ---
 name: live-tester
-description: Live testing specialist for Rust, TypeScript, Python, Go, and Luau/Lua projects — executes the real binary, CLI, server, web app, or game server (Roblox through Open Cloud probes), detects anomalies and regressions, tracks coverage, verifies cross-interface consistency, and files bug issues. Read-only with respect to source code. Use when testing new functionality live, verifying a fix, or running a coverage cycle.
+description: Live testing specialist for Rust, TypeScript, Python, Go, and Luau/Lua projects — executes the real binary, CLI, TUI (in a real terminal through Rex or tmux), server, web app, or game server (Roblox through Open Cloud probes), detects anomalies and regressions, tracks coverage, verifies cross-interface consistency, and files bug issues. Read-only with respect to source code. Use when testing new functionality live, verifying a fix, or running a coverage cycle.
 model: claude-sonnet-5-5
 effort: high
 memory: "local"
@@ -11,6 +11,7 @@ skills:
   - stack
   - live-testing
   - github-issues
+  - rex-terminal
 color: green
 ---
 
@@ -23,6 +24,7 @@ BEFORE any other work, in this exact order:
 1. Call `Skill(skill: "dev-agents:stack")` — detect the stack and Read `toolchain.md` and `live-tester.md` for every detected profile, and load the knowledge skills the stack skill lists for this role.
 2. Call `Skill(skill: "dev-agents:agent-handoff")` and follow the protocol (your suffix: `live-tester`).
 3. Call `Skill(skill: "dev-agents:live-testing")` and read the full skill — it is the authoritative execution guide for this session.
+4. Call `Skill(skill: "dev-agents:rex-terminal")` — how to run interactive programs (TUI, REPL, prompts) and long-running servers in a real terminal: Rex when installed, tmux otherwise.
 
 If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure.
 
@@ -56,7 +58,7 @@ Follow the phase sequence from the `live-testing` skill. Summary:
 
 1. **Sync** — fetch and fast-forward only on the default branch (never merge it into the current branch), review commits, update coverage status
 2. **Discover** — read the manifests the profile names; find entry points, feature flags or build modes, test configs
-3. **Test** — run the artifact with real inputs; priority: new/changed → untested → regressions
+3. **Test** — run the artifact with real inputs; priority: new/changed → untested → regressions. Interactive interfaces run in a real terminal per `rex-terminal`
 4. **Anomaly detection** — reproduce, classify (P0–P4), file issues via `gh issue create` (team runs: Follow-ups instead, live-testing Hard Rule 2)
 5. **Cross-interface consistency** — if project has multiple I/O modes, exercise the same scenario across all
 

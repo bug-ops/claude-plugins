@@ -106,6 +106,8 @@ Before testing, understand the project:
 
 Build and run the artifact the way a user gets it, with the feature set or configuration the project's testing setup names. The run commands come from the profile's `live-tester.md`; the project's verify skill or testing rules override them.
 
+Interactive interfaces (TUI, REPL, prompts) run in a real terminal through the [`rex-terminal`](../../rex-terminal/SKILL.md) skill, which also lists the checks only a terminal shows: restore on exit, resize, keys, exit status.
+
 If the project has a test configuration file, use it. Common locations:
 - `.local/config/testing.toml`
 - `config/test.toml`
