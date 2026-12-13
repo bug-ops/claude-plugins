@@ -23,10 +23,13 @@ ago() {
 export STUB_YOUNG_TS
 STUB_YOUNG_TS=$(ago 1)
 
+export STUB_LOG=$work/curl.log
+
 cat >"$work/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 [[ $1 == -q ]] || exit 7
 url=${*: -1}
+printf '%s\n' "$url" >>"$STUB_LOG"
 args=("$@")
 out="" wfmt=""
 for ((i = 0; i < ${#args[@]}; i++)); do
@@ -40,7 +43,15 @@ code=200
 body='{}'
 case $url in
   *zzz-neterr*) exit 6 ;;
+  *proxy.golang.org/*[A-Z]*) body='bad request: invalid escaped module path' code=404 ;;
   *zzz-missing* | */crates/2 | */2) body='' code=404 ;;
+  *proxy.golang.org/*zzz-goyoung/@v/list) body=$'v0.1.0\n' ;;
+  *proxy.golang.org/*zzz-gosort/@v/list) body=$'v1.10.0\nv0.10.0\nv0.9.0\n' ;;
+  *proxy.golang.org/*zzz-gopseudo/@v/list) body='' ;;
+  *proxy.golang.org/*zzz-goyoung/@v/v0.1.0.info | *proxy.golang.org/*zzz-gosort/@v/v0.9.0.info | *proxy.golang.org/*zzz-gopseudo/@latest)
+    body="{\"Version\":\"v0.1.0\",\"Time\":\"${STUB_YOUNG_TS}Z\"}" ;;
+  *proxy.golang.org/*/@v/list) body=$'v1.0.0\n' ;;
+  *proxy.golang.org/*.info | *proxy.golang.org/*/@latest) body="{\"Version\":\"v1.0.0\",\"Time\":\"${old}Z\"}" ;;
   *crates.io*zzz-young*) body="{\"crate\":{\"created_at\":\"$STUB_YOUNG_TS.123456+00:00\",\"recent_downloads\":50000}}" ;;
   *crates.io*zzz-lowdl*) body="{\"crate\":{\"created_at\":\"$old.123456+00:00\",\"recent_downloads\":3}}" ;;
   *crates.io*zzz-oldpop*) body="{\"crate\":{\"created_at\":\"$old.123456+00:00\",\"recent_downloads\":500000}}" ;;
@@ -81,10 +92,11 @@ EOF
 
 extra_env=()
 py_unset=(-u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL -u PIP_CONFIG_FILE -u UV_INDEX -u UV_DEFAULT_INDEX -u UV_INDEX_URL -u UV_EXTRA_INDEX_URL -u UV_CONFIG_FILE -u XDG_CONFIG_HOME -u VIRTUAL_ENV)
+go_unset=(-u GOPROXY -u GOPRIVATE -u GONOPROXY -u GONOSUMDB -u GOENV)
 repo=$work/repo
 
 run() {
-  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" \
+  env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${go_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" \
     TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent bash "$guard" <<<"$1"
 }
 
@@ -216,6 +228,11 @@ expect deny "PyPI: quoted manager word" "$(bash_as '' '"uv" add zzz-missing-pkg'
 expect deny "PyPI: install inside bash -c" "$(bash_as '' "bash -c 'cd app && uv pip install zzz-missing-pkg'")"
 expect allow "PyPI: installer words inside a quoted body are not an install" \
   "$(bash_as '' 'gh issue create --body "steps; pip install zzz-missing-pkg fails"')"
+expect deny "Go: sudo go get of a missing module" "$(bash_as '' 'sudo -E go get example.com/zzz-missing-mod')"
+expect deny "Go: quoted go word" "$(bash_as '' '"go" get example.com/zzz-missing-mod')"
+expect deny "Go: go install inside bash -c" "$(bash_as '' "bash -c 'cd tools && go install example.com/zzz-missing-mod/cmd/x@v1.0.0'")"
+expect allow "Go: go words inside a quoted body are not an install" \
+  "$(bash_as '' 'gh issue create --body "steps; go get example.com/zzz-missing-mod fails"')"
 
 # ---- M2 documented behaviour ----
 expect deny "M2 bare role name via payload still applies rule 3" "$(bash_as developer 'git commit -m x')"
@@ -239,6 +256,23 @@ expect_warning yes "PyPI: the name is normalized before the lookup" "$(bash_as '
 expect_warning no "PyPI: old popular package is silent" "$(bash_as '' 'poetry add zzz-pypop')"
 expect_warning yes "PyPI: downloads API error warns not verified" "$(bash_as '' 'pdm add zzz-pydlerr')" "not verified"
 expect allow "PyPI: downloads API error is never a denial" "$(bash_as '' 'pdm add zzz-pydlerr')"
+expect allow "Go: young module is never denied" "$(bash_as '' 'go get example.com/zzz-goyoung')"
+expect_warning yes "Go: young module warns" "$(bash_as '' 'go get example.com/zzz-goyoung@v0.1.0')" "1 day(s) ago"
+expect_warning yes "Go: age comes from the lowest version in numeric order" "$(bash_as '' 'go get example.com/zzz-gosort')" "1 day(s) ago"
+expect_warning yes "Go: module with only pseudo-versions takes the age of @latest" \
+  "$(bash_as '' 'go install example.com/zzz-gopseudo@latest')" "1 day(s) ago"
+expect_warning no "Go: old module is silent (no download check for Go)" "$(bash_as '' 'go get golang.org/x/mod')"
+expect_warning yes "Go: network error warns" "$(bash_as '' 'go get example.com/zzz-neterr')" "Could not verify"
+expect allow "Go: network error is never a denial" "$(bash_as '' 'go get example.com/zzz-neterr')"
+: >"$STUB_LOG"
+run "$(bash_as '' 'go get github.com/zzz-missing-org/Repo/sub/pkg')" >/dev/null
+want="https://proxy.golang.org/github.com/zzz-missing-org/!repo/sub/pkg/@v/list
+https://proxy.golang.org/github.com/zzz-missing-org/!repo/sub/@v/list
+https://proxy.golang.org/github.com/zzz-missing-org/!repo/@v/list"
+if [[ $(cat "$STUB_LOG") == "$want" ]]; then echo "ok   Go: escaped prefixes are queried down to host/owner/repo"; else
+  echo "FAIL Go: prefix lookups: $(cat "$STUB_LOG")" >&2
+  status=1
+fi
 extra_env=(DEV_AGENTS_DEP_MIN_AGE_DAYS=0)
 expect_warning no "#73 min-age threshold is configurable" "$(bash_as '' 'cargo add zzz-young')"
 extra_env=(DEV_AGENTS_DEP_MIN_DOWNLOADS=1)
