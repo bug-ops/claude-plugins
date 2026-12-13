@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0] - 2026-12-14
+
+### Added
+
+- `rex-terminal` skill: live-tester and debugger drive TUI apps, REPLs, prompts, interactive debuggers, and long-running servers in a real terminal through the Rex CLI (fixed size, keys, screen capture, exit status, terminal modes, ports), with a tmux fallback and the `rexterm.sh` helper for waiting on screen text. (#105)
+
+### Changed
+
+- `live-testing` runs interactive interfaces in a real terminal, checks terminal restore, resize, and exit status, and prefers a Rex terminal over a background Bash command for long-running servers. (#105)
+
 ## [3.6.0] - 2026-12-13
 
 ### Added

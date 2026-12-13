@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.6.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.7.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau-orange)](#stack-profiles)
 
@@ -12,7 +12,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
 
 - **15 specialized agents** covering the entire development lifecycle including continuous improvement and technical writing
 - **Stack profiles** — `stack` skill detects Rust, TypeScript, Python, Go, Luau/Lua, or any combination, and loads per-role language rules (toolchain commands, idioms, anti-patterns, checklists) and the cross-profile post-quantum cryptography and language-server rules; adding a language is adding one references directory
-- **22 productivity skills** for enhanced workflows:
+- **23 productivity skills** for enhanced workflows:
   - **stack** — Stack detection and per-language reference loader; loaded by every agent at startup
   - **team-develop** — Multi-agent development orchestration with peer-to-peer communication
   - **team-debug** — Multi-agent root cause investigation: debugger + live-tester (runtime, conditional) in parallel → security always, architect and perf conditionally → consolidated report → user decides next steps
@@ -23,6 +23,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **github-issues** — GitHub issue mechanics shared by every agent and skill that files or manages issues: capability detection, issue types, relations, statuses, duplicates, artifacts
   - **continuous-improvement** — Orchestrator: spawns live-tester, researcher, arch-analyst, and security-analyst by focus, produces a consolidated cycle summary
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, cross-interface testing, bug filing
+  - **rex-terminal** — Real-terminal driver loaded automatically by live-tester and debugger (not user-invocable): runs TUI and full-screen apps, REPLs, prompts, interactive debuggers, and long-running servers with a fixed size, keys, and screen capture; uses Rex when installed, falls back to tmux, then to batch runs
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity, research issue filing
   - **arch-inspect** — Architecture and code-quality audit protocol: type safety, modularity, testability, readability, DRY, async concurrency
   - **security-audit** — Vulnerability audit protocol: dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain
@@ -816,6 +817,7 @@ claude
 - The toolchain of your stack: Rust 1.85+ (Edition 2024); Node.js LTS with the project's package manager; a supported CPython interpreter with the project's package manager (uv, Poetry, PDM, Pipenv, Hatch, or pip) and one of the type checkers basedpyright, pyright, mypy, ty, or pyrefly; the Go toolchain at or above the `go` directive of `go.mod` with golangci-lint v2; or the Luau tools pinned in the project's `rokit.toml` (Rojo, Wally or pesde, StyLua, selene, luau-lsp, Lune), Lua with LuaRocks for plain Lua
 - GitHub CLI (`gh`) for the issue and PR skills; 2.94 or newer for issue types and relation flags (older versions use the REST fallback of `github-issues`)
 - Language servers for LSP features: rust-analyzer, typescript-language-server, one of basedpyright, pyright, ty, or pyrefly for Python, gopls for Go, luau-lsp, lua-language-server (see [LSP Support](#lsp-support))
+- Optional, for interactive programs: [Rex](https://www.superlogical.com/rex/docs) (the `rex` CLI) gives `live-tester` and `debugger` an isolated terminal session with fixed size, keys, screen capture (text or HTML), exit status, terminal modes, and listening ports; Rex terminals are not bound to Claude Code's background command timeout. Without Rex the `rex-terminal` skill falls back to tmux, then to batch runs, and never installs either. Its helper `skills/rex-terminal/scripts/rexterm.sh` needs `jq`. `rex skill setup` installs Rex's own general skill for Claude Code, which is independent of this plugin skill
 - On Amazon Bedrock, Google Cloud's Agent Platform and Microsoft Foundry: the agents pin the model IDs `claude-opus-5-5` (5 agents) and `claude-sonnet-5-5` (10 agents), and an agent whose pinned model is not enabled for the account fails to start. Enable both models, or set `CLAUDE_CODE_SUBAGENT_MODEL` together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` to run every agent on one available model (see the table below)
 
 ### Claude Code settings that affect the plugin
