@@ -9,17 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `go` stack profile: toolchain, per-role rules, audit checklists, CI/CD, release, and init references for Go modules and `go.work` workspaces.
-- Go type safety: a golangci-lint v2 baseline that closes Go's escape hatches (unchecked type assertions, non-exhaustive enum and sum-type switches, ignored errors, `nil, nil` returns) and accepts only `//nolint:<linter> // <reason>`.
-- Go language server through `scripts/go-lsp.sh`: gopls pinned by the `tool` directive, on `PATH`, or in `GOBIN`/`GOPATH/bin`, with staticcheck checks on.
-- Stack detection, orchestration preflights, and `init-project` recognize Go projects (`go.mod`, `go.work`); the scaffolded `verify` skill runs vet, golangci-lint, and `go test -race`.
-- Guard hook rule 4 checks Go module paths in `go get` and `go install <pkg>@<version>` against the Go module proxy and warns on `require` lines added by hand to `go.mod`.
-- Devcontainer: Go toolchain, gopls, govulncheck, and golangci-lint.
+- `go` stack profile: toolchain, per-role rules, audit checklists, CI/CD, release, and init references for Go modules and `go.work` workspaces. (#104)
+- Go type safety: a golangci-lint v2 baseline that closes Go's escape hatches (unchecked type assertions, non-exhaustive enum and sum-type switches, ignored errors, `nil, nil` returns) and accepts only `//nolint:<linter> // <reason>`. (#104)
+- Go language server through `scripts/go-lsp.sh`: gopls pinned by the `tool` directive, on `PATH`, or in `GOBIN`/`GOPATH/bin`, with staticcheck checks on. (#104)
+- Stack detection, orchestration preflights, and `init-project` recognize Go projects (`go.mod`, `go.work`); the scaffolded `verify` skill runs vet, golangci-lint, and `go test -race`. (#104)
+- Guard hook rule 4 checks Go module paths in `go get` and `go install <pkg>@<version>` against the Go module proxy and warns on `require` lines added by hand to `go.mod`. (#104)
+- Devcontainer: Go toolchain, gopls, govulncheck, and golangci-lint. (#104)
 
 ### Changed
 
-- Agent and skill descriptions name Go next to Rust, TypeScript, Python, and Luau/Lua.
-- `plugin.json`: `proxy.golang.org` joins `network.hosts` for the guard hook's lookups.
+- Agent and skill descriptions name Go next to Rust, TypeScript, Python, and Luau/Lua. (#104)
+- `plugin.json`: `proxy.golang.org` joins `network.hosts` for the guard hook's lookups. (#104)
 
 ## [3.5.0] - 2026-12-13
 
