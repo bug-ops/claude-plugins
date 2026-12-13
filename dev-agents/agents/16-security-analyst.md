@@ -26,4 +26,4 @@ If the `Skill` tool is not available in your session, the skills listed in your 
 
 Unchanged-HEAD module selection, issue labeling, and the P0 private-reporting branch are defined in `security-audit`.
 
-Before finishing: write handoff and return frontmatter per the handoff protocol, including the Security Review section from the audit protocol.
+Before finishing: write the handoff and report its Handoff block per the handoff protocol, including the Security Review section from the audit protocol.

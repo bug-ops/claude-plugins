@@ -101,7 +101,7 @@ Agent(
 TaskUpdate(taskId: "live-test", owner: "live-tester", status: "in_progress")
 ```
 
-WAIT for both handoff frontmatters + paths. Each must contain: root cause hypothesis, affected files/lines, repro, severity, performance flag.
+WAIT for both Handoff blocks. Each must contain: root cause hypothesis, affected files/lines, repro, severity, performance flag.
 
 **No-change outcome.** A debugger handoff with `status: no_change_needed` (the code behaves as intended; its `## Evidence` section holds the reproduction attempt) ends the investigation only when no `live-tester` was spawned or its handoff did not reproduce the symptoms: runtime evidence wins. Then skip Steps 4 and 5, send `shutdown_request` to every idle agent, and present the evidence to the user in place of the Step 6 report, with no fixes proposed. When the live-tester reproduced the symptoms, treat the debugger's handoff as a diverging diagnosis and pass both to the reviewer in Step 5.
 
@@ -117,7 +117,7 @@ If `review-arch` is active:
 
 ```
 Agent(subagent_type: "dev-agents:architect", name: "arch-reviewer",
-  prompt: "{template}\n\nReview findings architecturally: deeper design issue or local defect? Reconcile static vs runtime conclusions. Report only.\n\nHandoffs:\n- Debugger: .local/handoff/{ts}-debug.md\n- Live tester: .local/handoff/{ts}-live-tester.md (if applicable)")
+  prompt: "{template}\n\nReview findings architecturally: deeper design issue or local defect? Reconcile static vs runtime conclusions. Report only.\n\nParents:\n{debugger handoff path}\n{live-tester handoff path, if it ran}")
 TaskUpdate(taskId: "review-arch", owner: "arch-reviewer", status: "in_progress")
 ```
 
@@ -125,7 +125,7 @@ Always:
 
 ```
 Agent(subagent_type: "dev-agents:security-maintenance", name: "security",
-  prompt: "{template}\n\nReview security implications: data exposure, privilege escalation, memory safety, dependency vulns. Report only.\n\nHandoffs: {as above}")
+  prompt: "{template}\n\nReview security implications: data exposure, privilege escalation, memory safety, dependency vulns. Report only.\n\nParents: {as above}")
 TaskUpdate(taskId: "review-security", owner: "security", status: "in_progress")
 ```
 
@@ -133,7 +133,7 @@ If `review-perf` is active:
 
 ```
 Agent(subagent_type: "dev-agents:performance-engineer", name: "perf",
-  prompt: "{template}\n\nReview performance implications: hot paths, allocations, async bottlenecks. Use runtime evidence where available. Report only.\n\nHandoffs: {as above}")
+  prompt: "{template}\n\nReview performance implications: hot paths, allocations, async bottlenecks. Use runtime evidence where available. Report only.\n\nParents: {as above}")
 TaskUpdate(taskId: "review-perf", owner: "perf", status: "in_progress")
 ```
 
@@ -141,11 +141,11 @@ WAIT for all active reviewers.
 
 ## Step 5: Consolidation
 
-Pass all accumulated handoffs to code reviewer.
+The reviewer's parents are the Step 4 reviewer handoffs; it reaches the investigation handoffs through their `parent` ids.
 
 ```
 Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer",
-  prompt: "{template}\n\nConsolidate findings into a unified fix scope:\n- Cross-reference static vs runtime evidence (defer to runtime if they diverge)\n- Prioritize: critical (must fix now) vs follow-up (file as issues)\n- Triage every Follow-ups entry in the handoffs (sources and issue format per your Follow-up Sources and Filing sections) but do NOT file yet — list them in Follow-up Issues; the user decides on filing\n- Exact files and line ranges to change\n- Flag security findings\n- Note architectural issues warranting a separate /team-develop cycle\n- Verdict: 'fixes_required' or 'no_fixes_needed'\n\nHandoffs: {all accumulated}")
+  prompt: "{template}\n\nConsolidate findings into a unified fix scope:\n- Cross-reference static vs runtime evidence (defer to runtime if they diverge)\n- Prioritize: critical (must fix now) vs follow-up (file as issues)\n- Triage every Follow-ups entry in the handoffs (sources and issue format per your Follow-up Sources and Filing sections) but do NOT file yet — list them in Follow-up Issues; the user decides on filing\n- Exact files and line ranges to change\n- Flag security findings\n- Note architectural issues warranting a separate /team-develop cycle\n- Verdict: 'fixes_required' or 'no_fixes_needed'\n\nParents:\n{every Step 4 handoff path}")
 TaskUpdate(taskId: "consolidate", owner: "reviewer", status: "in_progress")
 ```
 
@@ -184,12 +184,12 @@ Do nothing until the user responds. Keep the reviewer running until then: when t
 
 Shut down each agent as soon as its task is complete, per the `team-lead` protocol (Shutdown). Keep the reviewer until the user has answered Step 6.
 
-## Handoff Accumulation
+## Handoff Parents
 
-Pass inline frontmatter to each subsequent agent — no file reads for routing:
+Each `Parents:` list holds handoff paths (the `team-lead` spawn form); agents reach older handoffs through their `parent` ids:
 
 ```
-After investigation: [debugger, (live-tester)]
-After parallel:      [debugger, (live-tester), (arch-reviewer), security, (perf)]
-Reviewer gets all of the above.
+debugger, live-tester:                none (the symptoms)
+arch-reviewer, security, perf:        debugger, (live-tester)
+reviewer:                             (arch-reviewer), security, (perf)
 ```

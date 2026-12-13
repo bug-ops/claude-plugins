@@ -73,7 +73,7 @@ outcome_verdict() {
 
 findings() {
   local task=$1 work=$2 files patterns lines total confirmed f
-  files=$(ls "$work"/.local/handoff/*-critic.md "$work"/.local/handoff/*-review.md 2>/dev/null || true)
+  files=$(find "$work/.local/handoff" \( -name "*-critic.md" -o -name "*-review.md" \) 2>/dev/null || true)
   [[ -n $files ]] || { echo n/a; return; }
   patterns=$(mktemp)
   { expect_get "$task" seeded | tr ',' '\n'

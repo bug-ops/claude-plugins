@@ -26,4 +26,4 @@ If the `Skill` tool is not available in your session, the skills listed in your 
 
 The every-cycle checks (DRY, type safety, modern APIs, version policy), unchanged-HEAD module selection, and issue labeling are defined in `arch-inspect`.
 
-Before finishing: write handoff and return frontmatter per the handoff protocol.
+Before finishing: write the handoff and report its Handoff block per the handoff protocol.

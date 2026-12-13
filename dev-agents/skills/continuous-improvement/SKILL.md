@@ -34,7 +34,7 @@ Run a continuous improvement cycle for the current Rust, TypeScript, Python, or 
 3. All spawned agents are read-only with respect to source code; they only write to `.local/`
 4. CI sessions never fix anything: every finding, including a symptom without a known root cause, becomes an issue, and fixes run in a separate team session (`/dev-agents:team-develop`)
 5. The orchestrator is the single writer of the cycle journal and `process-notes.md`, the single filer of the cross-agent `testing-infra` issue, and the single collector of `follow_ups`; spawned agents report all of it in their handoffs
-6. `.local/testing/` artifacts live under the **main repository root**, even when the cycle runs from a git worktree; handoffs stay in the current directory's `.local/handoff/`
+6. `.local/testing/` artifacts live under the **main repository root**, even when the cycle runs from a git worktree; handoffs stay in the current directory's `.local/handoff/{run-id}/` (the `team-lead` run directory)
 
 ## Project-Specific Rules
 
@@ -63,12 +63,12 @@ This cycle is read-only fan-out: every agent works alone and reports back, so it
 
 | Agent teams flag | Engine | How agents report |
 |---|---|---|
-| `1` in an interactive session | **teams** — named spawns become teammates, the team forms implicitly on the first spawn | `SendMessage` to `team-lead` with handoff frontmatter + path |
-| `unset`, or a non-interactive session (`claude -p`, SDK, `/loop`, `/schedule`) | **subagents** — the same `Agent()` calls run as background subagents | The agent's report arrives with its task notification, or in auto mode as its `SubagentHandback` message; require the handoff frontmatter + path in it |
+| `1` in an interactive session | **teams** — named spawns become teammates, the team forms implicitly on the first spawn | `SendMessage` to `team-lead` with its Handoff block |
+| `unset`, or a non-interactive session (`claude -p`, SDK, `/loop`, `/schedule`) | **subagents** — the same `Agent()` calls run as background subagents | The agent's report arrives with its task notification, or in auto mode as its `SubagentHandback` message; require the Handoff block in it |
 
 A session kind that starts with `sdk` (`claude -p` reports `sdk-cli`) is non-interactive: use the subagents engine whatever the flag says. The value comes from an undocumented variable, so any other value, `unknown` included, does not prove the session is interactive.
 
-Tell the user which engine is active, then call `Skill(skill: "dev-agents:team-lead")` on either engine (without the `Skill` tool, Read `${CLAUDE_PLUGIN_ROOT}/skills/team-lead/SKILL.md`). On the teams engine follow it in full. On the subagents engine skip its tool loading, shutdown, and every TaskCreate/TaskUpdate call below, open the spawn template with `Your role: {role}. You run as a background subagent.` instead of the teammate line, drop its `Teammates:`, `Peers:`, and `Task:` lines, and treat each task notification as the WAIT signal; agent-handoff tells the agent how to deliver its report. Never run `team-develop` or `team-debug` this way — they need peer messaging.
+Tell the user which engine is active, then call `Skill(skill: "dev-agents:team-lead")` on either engine (without the `Skill` tool, Read `${CLAUDE_PLUGIN_ROOT}/skills/team-lead/SKILL.md`). On the teams engine follow it in full. On the subagents engine skip its tool loading, shutdown, and every TaskCreate/TaskUpdate call below, open the spawn template with `Your role: {role}. You run as a background subagent.` instead of the teammate line, drop its `Teammates:`, `Peers:`, and `Task:` lines (keep `Handoff dir:`), and treat each task notification as the WAIT signal; agent-handoff tells the agent how to deliver its report. Never run `team-develop` or `team-debug` this way — they need peer messaging.
 
 Determine the next cycle number from the preflight "Last cycle journal" value (it resolves the main repository root and covers `journal/archive/`): `none` means `001`; otherwise increment by one. Create `.local/testing/journal/` under the main repository root if it does not exist. A legacy `coverage.md` or `journal.md` is migrated by `live-tester` per the [Testing Methodology](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/testing-methodology.md#coverage-status-file).
 
@@ -77,7 +77,7 @@ Determine the next cycle number from the preflight "Last cycle journal" value (i
 Before spawning, sync and decide the cycle mode:
 
 1. Sync per [Phase 1: Sync](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/SKILL.md#phase-1-sync) — fetch, fast-forward only when on the default branch, never merge it into another branch — and read the new commits.
-2. Record `git rev-parse HEAD` as `{head}` and read the previous HEAD from the last journal's `head:` frontmatter or the last handoff.
+2. Record `git rev-parse HEAD` as `{head}` and read the previous HEAD from the last journal's `head:` frontmatter (no journal yet: HEAD changed).
 3. Equal HEADs mean **unchanged-HEAD mode**: the cycle is never skipped. Pass the mode and both SHAs to every agent in its prompt.
 
 | Role | Unchanged-HEAD behavior |
@@ -185,7 +185,7 @@ Agent({
 
 Run the live-testing skill for this project.
 Focus: <testing | full — pick based on $ARGUMENTS>.
-Read the handoff chain for context on what changed recently.
+What changed since the last cycle: `git log --oneline {previous-sha}..{head}`.
 Project-specific rules: <paste .claude/rules/continuous-improvement.md if it exists, else omit>
 Write your handoff with a Testing Results section listing all findings and filed issue URLs."
 })
@@ -205,7 +205,7 @@ Agent({
 Run the research-protocol skill for this project.
 Focus: <research | dependencies | parity | full — pick based on $ARGUMENTS>.
 <When focus is `full`: security advisories (RUSTSEC, GHSA, CVE) belong to security-analyst; do not scan or file them, and skip the CVE sweep. Keep version-drift and release monitoring.>
-Read the handoff chain for context on what changed recently.
+What changed since the last cycle: `git log --oneline {previous-sha}..{head}`.
 Project-specific rules: <paste .claude/rules/continuous-improvement.md if it exists, else omit>
 Write your handoff with a Research Results section listing all findings and filed issue URLs and spec paths."
 })
@@ -249,7 +249,7 @@ Write your handoff with a Security Review section listing all findings, severiti
 TaskUpdate(taskId: "security", owner: "security-analyst", status: "in_progress")
 ```
 
-**WAIT** for all spawned agents (teams engine: messages with handoff frontmatter + paths; subagents engine: task notifications, with the report in the agent's hand-back message in auto mode). Then update their tasks to `completed`. Apply the Agent outcomes table from Step 0 to partial or failed results.
+**WAIT** for all spawned agents (teams engine: messages with Handoff blocks; subagents engine: task notifications, with the report in the agent's hand-back message in auto mode). Then update their tasks to `completed`. Apply the Agent outcomes table from Step 0 to partial or failed results.
 
 ## Step 2.5: Shutdown Agents (teams engine only)
 
