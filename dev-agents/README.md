@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.4.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.5.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Luau-orange)](#stack-profiles)
 
@@ -269,21 +269,24 @@ Technical writer specializing in user-facing documentation:
 
 ## Handoff Protocol
 
-Agents use the `agent-handoff` skill for context sharing through Markdown files in `.local/handoff/` directory.
+Agents use the `agent-handoff` skill for context sharing through Markdown files under `.local/handoff/`. Each orchestrator run (`team-develop`, `team-debug`, `continuous-improvement`) creates its own directory `.local/handoff/{run-id}/`, where `{run-id}` is `YYYY-MM-DDTHH-MM-SS-develop|debug|ci`, and passes it to every agent as a `Handoff dir:` line. A standalone agent writes to `.local/handoff/`. Agents never read handoffs of an earlier run.
 
 File naming format: `{YYYY-MM-DDTHH-MM-SS}-{agent}.md`, where `{agent}` is the teammate name (`developer-a`, `impl-critic`) when the agent runs as a teammate, otherwise its role suffix: `architect`, `developer`, `testing`, `performance`, `security`, `review`, `cicd`, `debug`, `critic`, `live-tester`, `researcher`, `arch-analyst`, `security-analyst`, `tech-writer`, `sdd-orchestrator`. The role suffix also selects the handoff Output schema.
 
 > [!TIP]
 > Timestamp-first naming allows chronological sorting with `ls` to easily find the latest handoff files.
 
+The lead passes each agent only its direct parent handoffs under a `Parents:` list. The agent reaches older handoffs through the `parent` ids in their frontmatter, reading the body only when it needs the detail. The lead decides who works next, so a handoff names no next agent.
+
+`.local/handoff/2025-01-09T14-00-00-develop/2025-01-09T14-30-45-architect.md`:
+
 ```markdown
 ---
 id: 2025-01-09T14-30-45-architect
+parent: null
 agent: architect
 status: completed
 summary: Designed type-driven user management system
-next_agent: developer
-next_task: Implement Email and User types in core crate
 follow_ups: 0
 ---
 
@@ -295,14 +298,18 @@ Design user management system with role-based access control.
 
 - Cargo.toml — workspace manifest
 - crates/core/src/lib.rs — User and Role types
-
-## Acceptance Criteria
-
-- [ ] Email validated at construction
-- [ ] Role-based permission checks compile-time safe
 ```
 
-Handoff files preserve context when one agent delegates work to another, ensuring no information is lost between agent transitions.
+An agent reports to its caller with a short Handoff block: the file path, then one line carrying `status`, `verdict` (reviewer and critic only), and `follow_ups` (the lead routes on it), then the summary.
+
+```markdown
+## Handoff
+`.local/handoff/2025-01-09T14-00-00-develop/2025-01-09T14-30-45-architect.md`
+status: completed · follow_ups: 0
+Designed type-driven user management system
+```
+
+Handoff files preserve context when one agent delegates work to another, ensuring no information is lost between agent transitions. In an orchestrated run, the [handoff gate](#hooks) sends back an agent that stops without writing one.
 
 ## Skills
 
@@ -383,15 +390,17 @@ All documents are Obsidian-formatted with YAML frontmatter, callouts, wikilinks,
 
 ### agent-handoff
 
-Handoff protocol for multi-agent development. Enables structured communication between agents through Markdown files in `.local/handoff/` directory.
+Handoff protocol for multi-agent development. Enables structured communication between agents through Markdown files in `.local/handoff/` (one `.local/handoff/{run-id}/` directory per orchestrator run).
 
 **Triggers**: Automatically loaded by every team agent when context sharing is needed. The Context section opens with the `Stack:` evidence line.
 
 **Key features**:
 - Timestamp-based file naming for chronological sorting
-- Parent chain tracking for full context history
+- Parent chain tracking: the lead passes direct parents under `Parents:`, older handoffs are reached through `parent` ids (frontmatter only)
+- Short Handoff block to the caller (`status · verdict · follow_ups`) that the lead routes on; no `next_agent` or `next_task`
 - Agent-specific output schemas
 - Status tracking (completed, blocked, needs_discussion)
+- Run directories: agents write to the `Handoff dir:` of their prompt and never read an earlier run
 - Teammate rules ("In an Agent Team"): reporting to the lead, code ownership, allowed peer messages, task updates, shutdown
 - Follow-ups: every agent records out-of-scope defects, needed work, and new TODO markers in a `## Follow-ups` section counted by `follow_ups`; the critic confirms or rejects each one, and the reviewer files the confirmed ones
 
@@ -822,7 +831,7 @@ Agent-team limitations that apply to the team skills: one team per session, no n
 
 ## Hooks
 
-`hooks/hooks.json` ships four `PreToolUse` rules, implemented in `hooks/guard.sh`, that back role rules the prompts state. The prompt rule always applies; a hook backs it on a best-effort basis where the hook payload identifies the role.
+`hooks/hooks.json` ships four `PreToolUse` rules, implemented in `hooks/guard.sh`, that back role rules the prompts state, and a `SubagentStop` handoff gate (`hooks/handoff-gate.sh`, described below). The prompt rule always applies; a hook backs it on a best-effort basis where the hook payload identifies the role.
 
 | Rule | Tools | Effect |
 |---|---|---|
@@ -839,7 +848,9 @@ The project root is the git toplevel of the target file's nearest existing direc
 
 **Assumption and one-time check.** Plain subagent payloads carry `agent_type` (documented); that teammate payloads carry `agent_type` or a matching `agent_id` or `teammate_name` is unverified. To check on your Claude Code version: add a temporary `PreToolUse` hook for `Read` to `.claude/settings.local.json` that appends its stdin to a file, start a new session (hooks load at session start), spawn one teammate that does a single `Read`, look for those fields in the log, and remove the hook. If teammates carry none of them, rules 1 and 3 cover subagents only.
 
-**Requirements and gaps.** The hooks need `bash` and `jq` (rule 4 also `curl`); native Windows without bash is unsupported, and a missing `jq` produces a warning (once per session id, through a marker in the state directory; without a session id on every call) and allows the call. The hook keeps its state (the `jq` marker, the created-file records of rule 1, and lookup temp files) in `${TMPDIR:-/tmp}/dev-agents-guard-$UID`, used only when it is owned by the user and not a symlink. Edits made through `Bash` (`sed -i`, redirects) bypass rules 1 and 2. Rules 3 and 4 are best effort. Known misses: aliases, functions, and scripts run by name (`bash script.sh`), commands built from variables (`$GIT commit`), `ssh host <<EOF` and `bash <(...)` bodies, text piped into a shell (`echo "git commit" | bash`), `env --unset X git ...` (a long option with a separate value), `bash -c -- '...'`, `coproc git push`, `find -exec git commit`, `watch git push`, `git -c alias.x=commit x`, a non-literal command word such as `"$(which git)" commit`, `uv run --with`, `uvx`, `pipx run`, and packages named only inside a requirements file passed with `-r`. An interpreter anywhere on a line (even `echo hi | bash`) makes every heredoc and here-string on that line a script, which can wrongly deny a `git commit` text inside it. A heredoc inside an unquoted substitution (`--body "$(cat <<'EOF'` ... `EOF` ... `)"`) is tokenized as shell text (fail closed), so a body line that looks like `npm install <missing-package>` or `git commit` can be denied. A command over 32 KB, or nested more than 16 levels (or more than 3 levels of `bash -c`, `eval`, and shell-fed heredocs), is not checked: the hook only warns. `.github/scripts/test-hooks.sh`, `test-hooks-rules.sh`, and `test-docs-acceptance.sh` replay synthetic payloads and check the docs contracts; together with `bench/selftest.sh` they run in the CI validate job.
+**Handoff gate.** In an orchestrated run (the agent's first prompt has a `Handoff dir:` line), a dev-agents agent that stops without ever having written a `.local/handoff/**.md` file is sent back once to write it. The gate never blocks a standalone agent, a later turn once a handoff exists, a shutdown turn, or the second stop of a turn (`stop_hook_active`). It fails open without `jq` or a readable transcript; set `DEV_AGENTS_HANDOFF_GATE=0` to disable it. The role list shared with `guard.sh` lives in `hooks/roles.sh`. `.github/scripts/test-handoff-gate.sh` replays synthetic payloads in the CI validate job.
+
+**Requirements and gaps.** The hooks, the handoff gate included, need `bash` and `jq` (rule 4 also `curl`); native Windows without bash is unsupported, and a missing `jq` produces a warning (once per session id, through a marker in the state directory; without a session id on every call) and allows the call. The hook keeps its state (the `jq` marker, the created-file records of rule 1, and lookup temp files) in `${TMPDIR:-/tmp}/dev-agents-guard-$UID`, used only when it is owned by the user and not a symlink. Edits made through `Bash` (`sed -i`, redirects) bypass rules 1 and 2. Rules 3 and 4 are best effort. Known misses: aliases, functions, and scripts run by name (`bash script.sh`), commands built from variables (`$GIT commit`), `ssh host <<EOF` and `bash <(...)` bodies, text piped into a shell (`echo "git commit" | bash`), `env --unset X git ...` (a long option with a separate value), `bash -c -- '...'`, `coproc git push`, `find -exec git commit`, `watch git push`, `git -c alias.x=commit x`, a non-literal command word such as `"$(which git)" commit`, `uv run --with`, `uvx`, `pipx run`, and packages named only inside a requirements file passed with `-r`. An interpreter anywhere on a line (even `echo hi | bash`) makes every heredoc and here-string on that line a script, which can wrongly deny a `git commit` text inside it. A heredoc inside an unquoted substitution (`--body "$(cat <<'EOF'` ... `EOF` ... `)"`) is tokenized as shell text (fail closed), so a body line that looks like `npm install <missing-package>` or `git commit` can be denied. A command over 32 KB, or nested more than 16 levels (or more than 3 levels of `bash -c`, `eval`, and shell-fed heredocs), is not checked: the hook only warns. `.github/scripts/test-hooks.sh`, `test-hooks-rules.sh`, and `test-docs-acceptance.sh` replay synthetic payloads and check the docs contracts; together with `bench/selftest.sh` they run in the CI validate job.
 
 ## Code Mode
 
