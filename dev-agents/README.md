@@ -1,17 +1,17 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.5.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.6.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Luau-orange)](#stack-profiles)
+[![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau-orange)](#stack-profiles)
 
-Language-agnostic development agents for Claude Code, with stack profiles for Rust, TypeScript/JavaScript, Python, and Luau/Lua (including Roblox). Agents carry the process — design, implementation, testing, review, security, CI/CD, debugging, continuous improvement; the `stack` skill supplies the language rules each role applies. Polyglot repositories get every matching profile.
+Language-agnostic development agents for Claude Code, with stack profiles for Rust, TypeScript/JavaScript, Python, Go, and Luau/Lua (including Roblox). Agents carry the process — design, implementation, testing, review, security, CI/CD, debugging, continuous improvement; the `stack` skill supplies the language rules each role applies. Polyglot repositories get every matching profile.
 
 Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating-from-rust-agents-1x).
 
 ## Features
 
 - **15 specialized agents** covering the entire development lifecycle including continuous improvement and technical writing
-- **Stack profiles** — `stack` skill detects Rust, TypeScript, Python, Luau/Lua, or any combination, and loads per-role language rules (toolchain commands, idioms, anti-patterns, checklists) and the cross-profile post-quantum cryptography and language-server rules; adding a language is adding one references directory
+- **Stack profiles** — `stack` skill detects Rust, TypeScript, Python, Go, Luau/Lua, or any combination, and loads per-role language rules (toolchain commands, idioms, anti-patterns, checklists) and the cross-profile post-quantum cryptography and language-server rules; adding a language is adding one references directory
 - **22 productivity skills** for enhanced workflows:
   - **stack** — Stack detection and per-language reference loader; loaded by every agent at startup
   - **team-develop** — Multi-agent development orchestration with peer-to-peer communication
@@ -26,7 +26,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity, research issue filing
   - **arch-inspect** — Architecture and code-quality audit protocol: type safety, modularity, testability, readability, DRY, async concurrency
   - **security-audit** — Vulnerability audit protocol: dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain
-  - **init-project** — Scaffold project infrastructure for the dev-agents plugin (Rust, TypeScript, Python, Luau/Lua, polyglot)
+  - **init-project** — Scaffold project infrastructure for the dev-agents plugin (Rust, TypeScript, Python, Go, Luau/Lua, polyglot)
   - **release** — Release preparation: version bump, changelog, docs refresh
   - **readme-generator** — Professional README generation
   - **mdbook-tech-writer** — Technical documentation with mdBook
@@ -35,14 +35,14 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **spec-from-stream** — Business requirements from stream-of-consciousness input
   - **fast-yaml** — YAML validation, formatting, and conversion
   - **rust-modern-apis** — Lookup table for stable Rust APIs added in 1.89–1.100; loaded by the Rust profile for architect, developer, code-reviewer, and arch-analyst
-- **LSP integration** — rust-analyzer, typescript-language-server, the language server of the Python type checker (basedpyright, pyright, ty, or pyrefly), luau-lsp, and lua-language-server for real-time code intelligence
+- **LSP integration** — rust-analyzer, typescript-language-server, the language server of the Python type checker (basedpyright, pyright, ty, or pyrefly), gopls, luau-lsp, and lua-language-server for real-time code intelligence
 - **Proactive triggers** — agents are suggested automatically based on your task
 
 ## Stack Profiles
 
 Every agent (except `sdd-orchestrator` and `tech-writer`) loads the `stack` skill first. It decides which profiles apply and which reference files the agent must read before touching code:
 
-1. **Detection** — an explicit `Stack: rust,typescript` line in the task prompt wins (orchestration skills always pass it). Otherwise: `Cargo.toml` → `rust`; `tsconfig.json` or a `package.json` that lists TypeScript → `typescript`; a plain-JS `package.json` → `typescript` in JavaScript mode; Rojo project files, `wally.toml`, or a Roblox `pesde.toml` → `luau` in Roblox mode; `.luaurc` or a Lune setup → `luau` in standalone mode; rockspecs or `.luarc.json` → `luau` in Lua mode. `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, or `Pipfile` → `python`: in typed mode when a type checker is configured (`pyrightconfig.json`, `mypy.ini`, `ty.toml`, `pyrefly.toml`, or a `[tool.basedpyright]`, `[tool.pyright]`, `[tool.mypy]`, `[tool.ty]`, or `[tool.pyrefly]` table), in gradual mode otherwise. In gradual mode the code you write or touch is still annotated and type-checked, and the missing gate is reported as a finding. Files in the task scope (`.rs`, `.ts`, `.tsx`, `.js`, `.py`, `.pyi`, `.luau`, `.lua`, ...) add their profile, so a Rust repository with Node bindings gets both.
+1. **Detection** — an explicit `Stack: rust,typescript` line in the task prompt wins (orchestration skills always pass it). Otherwise: `Cargo.toml` → `rust`; `tsconfig.json` or a `package.json` that lists TypeScript → `typescript`; a plain-JS `package.json` → `typescript` in JavaScript mode; Rojo project files, `wally.toml`, or a Roblox `pesde.toml` → `luau` in Roblox mode; `.luaurc` or a Lune setup → `luau` in standalone mode; rockspecs or `.luarc.json` → `luau` in Lua mode. `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, or `Pipfile` → `python`: in typed mode when a type checker is configured (`pyrightconfig.json`, `mypy.ini`, `ty.toml`, `pyrefly.toml`, or a `[tool.basedpyright]`, `[tool.pyright]`, `[tool.mypy]`, `[tool.ty]`, or `[tool.pyrefly]` table), in gradual mode otherwise. In gradual mode the code you write or touch is still annotated and type-checked, and the missing gate is reported as a finding. Files in the task scope (`.rs`, `.ts`, `.tsx`, `.js`, `.py`, `.pyi`, `.go`, `.luau`, `.lua`, ...) add their profile, so a Rust repository with Node bindings gets both.
 2. **Loading** — for each profile the agent reads `references/<profile>/toolchain.md` (manifest, check/lint/format/test/doc/audit commands, version policy) and its role file (`developer.md`, `reviewer.md`, `security-audit.md`, ...), then loads the profile's knowledge skills (`rust-modern-apis` for Rust). The Rust profile forbids `#[allow]` and `#![allow]` everywhere: a lint is suppressed only with `#[expect(lint, reason = "...")]` on the narrowest item.
 3. **Project rules win** — `CLAUDE.md`, `.claude/rules/`, the CI workflow, and manifest scripts override profile defaults.
 4. **Post-quantum cryptography** — when a task touches cryptography (TLS, key exchange, signatures, encryption, tokens, certificates, or a dependency, config, or CI step that provides them), every agent requires the NIST standards (ML-KEM, ML-DSA or SLH-DSA, hybrid `X25519MLKEM768` in TLS), reports each `PQC gap` instead of accepting it silently, and keeps a `pqc`-labelled risk issue open with the researched way out. The libraries, versions, and check commands per language are in the "Post-Quantum Cryptography" section of each profile's `toolchain.md`.
@@ -54,6 +54,7 @@ Every agent (except `sdd-orchestrator` and `tech-writer`) loads the `stack` skil
 | `rust` | Cargo workspaces, Edition 2024 | `rust-version` (MSRV) | `rust-modern-apis` |
 | `typescript` | TypeScript and JavaScript on Node.js, Bun, browser; npm/pnpm/yarn/bun | `engines.node`, `tsconfig` `target`/`lib`, TypeScript version | — |
 | `python` | CPython applications, services, CLIs, and libraries; uv (including workspaces), Poetry, PDM, Pipenv, Hatch, pip; basedpyright, pyright, mypy, ty, pyrefly; ruff and pytest | `requires-python`; typing features gated by the floor | — |
+| `go` | Go modules: applications, services, CLIs, and libraries; single modules and `go.work` workspaces; golangci-lint v2, gopls, govulncheck | the `go` directive in `go.mod`; features and standard-library APIs gated by the floor | — |
 | `luau` | Luau on Roblox (Rojo, Wally/pesde, Rokit) and Lune; Lua 5.1–5.5 and LuaJIT (LuaRocks) | Live Roblox engine; Lune version in `rokit.toml`; Lua versions in the rockspec | — |
 
 To add a language: create `skills/stack/references/<language>/` with `toolchain.md` and one file per role, and extend the detection table in `skills/stack/SKILL.md`.
@@ -71,9 +72,11 @@ Expert in designing scalable, maintainable applications with focus on:
 - Version policy (MSRV, `engines`/`target`)
 - Architecture Decision Records (ADR)
 
-Rust profile: GATs, sealed traits, phantom types, Cargo workspaces, thiserror vs anyhow. TypeScript profile: branded types, discriminated unions, pnpm workspaces and project references, `exports` maps. Python profile: `NewType` ids, `@final` frozen dataclasses validated in `__post_init__`, closed unions matched with `match` and `assert_never`, `Protocol` for injected capabilities, `TypeIs` narrowing, schema models at trust boundaries, uv workspaces. Luau profile: tagged unions, typed metatable classes, realm boundaries (server/client/shared), validated remotes, session-locked persistence.
+Rust profile: GATs, sealed traits, phantom types, Cargo workspaces, thiserror vs anyhow. TypeScript profile: branded types, discriminated unions, pnpm workspaces and project references, `exports` maps. Python profile: `NewType` ids, `@final` frozen dataclasses validated in `__post_init__`, closed unions matched with `match` and `assert_never`, `Protocol` for injected capabilities, `TypeIs` narrowing, schema models at trust boundaries, uv workspaces. Luau profile: tagged unions, typed metatable classes, realm boundaries (server/client/shared), validated remotes, session-locked persistence. Go profile: defined types for ids, sealed interfaces with `//sumtype:decl`, exhaustive switches, `errors.Is`/`errors.As` on wrapped errors, `go.work` workspaces.
 
 Type safety is the emphasis of the Python profile. Annotations are not enforced at runtime, so the configured checker (basedpyright, pyright, mypy, ty, or pyrefly) is a gate of the same rank as the tests. Agents annotate every function they write or touch, never loosen the checker's configuration, and never add blanket suppressions: a suppression is the checker's own rule-scoped comment, on one line, with a reason.
+
+The Go profile applies the same discipline to Go's escape hatches. A golangci-lint v2 baseline (`.golangci.yml`) enables `forcetypeassert`, `exhaustive`, `gochecksumtype`, `errcheck`, `errorlint`, and `nilnil`, and `nolintlint` accepts only `//nolint:<linter> // <reason>`.
 
 **Use when**: Starting new projects, restructuring existing codebases, making architectural decisions.
 
@@ -94,7 +97,7 @@ Focuses on:
 
 Expert in:
 - Unit, integration, and end-to-end testing
-- Test infrastructure (cargo-nextest; vitest/jest/node:test, playwright; pytest, Hypothesis)
+- Test infrastructure (cargo-nextest; vitest/jest/node:test, playwright; pytest, Hypothesis; `go test -race`)
 - Benchmarking (criterion; vitest bench, tinybench; pytest-benchmark, pyperf)
 - Test-driven development (TDD) and redundancy audits
 - Fake and fixture patterns
@@ -117,7 +120,7 @@ Focuses on:
 **Model**: opus | **Specialization**: Security scanning, dependency management, vulnerability assessment
 
 Expert in:
-- Vulnerability scanning (cargo-audit, cargo-deny; npm/pnpm audit, osv-scanner; `uv audit`, pip-audit)
+- Vulnerability scanning (cargo-audit, cargo-deny; npm/pnpm audit, osv-scanner; `uv audit`, pip-audit; govulncheck)
 - Dependency security and updates
 - Secure coding practices
 - Supply chain security
@@ -155,7 +158,7 @@ Expert in:
 **Model**: sonnet | **Specialization**: Systematic error diagnosis, runtime debugging, crash analysis
 
 Expert in:
-- Compiler and type-checker error interpretation (borrow checker; long tsc errors; basedpyright, pyright, mypy, ty, and pyrefly diagnostics)
+- Compiler and type-checker error interpretation (borrow checker; long tsc errors; basedpyright, pyright, mypy, ty, and pyrefly diagnostics; `go vet` and golangci-lint)
 - Debuggers: LLDB/GDB; `node --inspect` with source maps; pdb and debugpy
 - Panic, exception, and async stack trace analysis
 - Async runtime debugging (Tokio, tokio-console; unhandled rejections, event-loop stalls)
@@ -213,7 +216,7 @@ Read-only live testing specialist:
 **Model**: sonnet | **Specialization**: Dependency monitoring, research & innovation, competitive parity
 
 Read-only research and monitoring specialist:
-- Monitors dependency health (`cargo outdated`, `cargo deny check advisories`; `<pm> outdated`, `npm audit`; `uv tree --outdated`, `osv-scanner`)
+- Monitors dependency health (`cargo outdated`, `cargo deny check advisories`; `<pm> outdated`, `npm audit`; `uv tree --outdated`, `osv-scanner`; `go list -m -u all`)
 - Researches new architectural patterns, packages, and ecosystem evolution
 - Inventories cryptographic dependencies, classifies their post-quantum support, and files one `pqc` issue per gap
 - Tracks competitive parity against reference projects
@@ -317,7 +320,7 @@ This plugin includes productivity skills that enhance your workflow:
 
 ### team-develop
 
-Team-based development orchestration for Rust, TypeScript, Python, and Luau/Lua projects using Claude Code agent teams. The lead derives the stack from the preflight and passes `Stack:` to every teammate. Coordinates all specialist agents with peer-to-peer communication via SendMessage.
+Team-based development orchestration for Rust, TypeScript, Python, Go, and Luau/Lua projects using Claude Code agent teams. The lead derives the stack from the preflight and passes `Stack:` to every teammate. Coordinates all specialist agents with peer-to-peer communication via SendMessage.
 
 **Triggers**: 'create dev team', 'start team development', 'launch agent team', 'team workflow', 'collaborative development'
 
@@ -430,7 +433,7 @@ Professional README generator with ecosystem-specific best practices.
 
 ### release
 
-Release preparation for Rust, TypeScript, Python, and Luau/Lua projects, including workspaces and polyglot repositories; stack mechanics come from `stack/references/<profile>/release.md`.
+Release preparation for Rust, TypeScript, Python, Go, and Luau/Lua projects, including workspaces and polyglot repositories; stack mechanics come from `stack/references/<profile>/release.md`.
 
 **Triggers**: 'prepare release', 'bump version', 'release patch', 'release minor', 'release major', 'version bump', 'create release'
 
@@ -583,8 +586,8 @@ Vulnerability and security-hardening audit protocol used by `security-analyst`. 
 **Audit categories**:
 | Focus | What is audited |
 |-------|-----------------|
-| `dependencies` | Advisories (RUSTSEC, GHSA, PYSEC), unmaintained/yanked/deprecated packages, license violations, duplicate versions |
-| `unsafe` | Unsafe and escape-hatch code: Rust `unsafe` without `// SAFETY:`, FFI, hand-written `Send`/`Sync`; TypeScript `any`, unvalidated casts, `eval`; Python `Any`, `cast` on external data, checker suppressions, `eval`/`exec`, `pickle`, `yaml.load` without `SafeLoader`, `shell=True`; Luau `loadstring`, `getfenv`/`setfenv`, `require(assetId)` |
+| `dependencies` | Advisories (RUSTSEC, GHSA, PYSEC, GO-), unmaintained/yanked/deprecated packages, license violations, duplicate versions |
+| `unsafe` | Unsafe and escape-hatch code: Rust `unsafe` without `// SAFETY:`, FFI, hand-written `Send`/`Sync`; TypeScript `any`, unvalidated casts, `eval`; Python `Any`, `cast` on external data, checker suppressions, `eval`/`exec`, `pickle`, `yaml.load` without `SafeLoader`, `shell=True`; Go `unsafe`, `reflect`, unchecked type assertions, ignored errors, `nolint` without a reason, cgo; Luau `loadstring`, `getfenv`/`setfenv`, `require(assetId)` |
 | `secrets` | Hardcoded keys/tokens/passwords, secrets in logs and errors, `.gitignore` gaps |
 | `input` | SQL/command injection, path traversal, untrusted deserialization, prototype pollution, XSS, SSRF, ReDoS, integer overflow |
 | `crypto` | Weak algorithms, custom crypto, non-CSPRNG randomness, plaintext passwords, non-constant-time comparison, cryptography without post-quantum support |
@@ -611,7 +614,7 @@ Scaffold project infrastructure for the dev-agents plugin.
 - `.claude/skills/verify/SKILL.md` — project build/test/run recipe with detected binary targets, shared by `live-tester` and the bundled `/verify` skill (created only when absent; `--force` regenerates it)
 - `.gitignore` entries for `.local/` and `.claude/agent-memory-local/`
 
-Detects the stack and enumerates units (Cargo workspace members, npm/pnpm workspace packages, uv workspace members or the single Python distribution, Luau/Lua roots) to generate per-unit sections in `coverage-status.md` and the run commands in the verify skill. For Python, the verify skill names the package manager (read from the lockfile) and the configured type checker, or states that the project runs in gradual mode and type-checks the files you changed. The generated skill's "Before a commit" section makes the Python type check part of its pre-commit run: the configured checker's command in typed mode, the touched-files form in gradual mode.
+Detects the stack and enumerates units (Cargo workspace members, npm/pnpm workspace packages, uv workspace members or the single Python distribution, Go modules from the `use` directories of `go.work` or the single module, Luau/Lua roots) to generate per-unit sections in `coverage-status.md` and the run commands in the verify skill. For Python, the verify skill names the package manager (read from the lockfile) and the configured type checker, or states that the project runs in gradual mode and type-checks the files you changed. The generated skill's "Before a commit" section makes the Python type check part of its pre-commit run: the configured checker's command in typed mode, the touched-files form in gradual mode.
 
 > [!TIP]
 > Run `/dev-agents:init-project` once when starting a new project, then customize the generated `.claude/rules/` files.
@@ -776,6 +779,14 @@ claude
 → code-reviewer runs the type check, selene, and StyLua, then reviews against the Luau checklist
 ```
 
+**Go service**:
+```
+"Add a retry policy to the Go HTTP client"
+→ stack detects go (go.mod); architect models the policy as a defined type and the outcomes as a sealed interface marked `//sumtype:decl`
+→ developer fixes gopls diagnostics after each edit and runs `go build ./...`, `go vet ./...`, `golangci-lint run`, and `go test -race ./...`
+→ code-reviewer runs the format check, vet, lint, and tests, then reviews against the Go checklist: no unchecked type assertions, no ignored errors, no `//nolint` without a linter and a reason
+```
+
 **Python service**:
 ```
 "Add an order-export endpoint to the FastAPI service"
@@ -802,9 +813,9 @@ claude
 ## Requirements
 
 - Claude Code CLI 2.1.288 or newer (the orchestration skills follow its agent-team and Task-tool behavior); `plugin.json` declares this floor in `engines`, which Claude Code enforces from 2.1.323
-- The toolchain of your stack: Rust 1.85+ (Edition 2024); Node.js LTS with the project's package manager; a supported CPython interpreter with the project's package manager (uv, Poetry, PDM, Pipenv, Hatch, or pip) and one of the type checkers basedpyright, pyright, mypy, ty, or pyrefly; or the Luau tools pinned in the project's `rokit.toml` (Rojo, Wally or pesde, StyLua, selene, luau-lsp, Lune), Lua with LuaRocks for plain Lua
+- The toolchain of your stack: Rust 1.85+ (Edition 2024); Node.js LTS with the project's package manager; a supported CPython interpreter with the project's package manager (uv, Poetry, PDM, Pipenv, Hatch, or pip) and one of the type checkers basedpyright, pyright, mypy, ty, or pyrefly; the Go toolchain at or above the `go` directive of `go.mod` with golangci-lint v2; or the Luau tools pinned in the project's `rokit.toml` (Rojo, Wally or pesde, StyLua, selene, luau-lsp, Lune), Lua with LuaRocks for plain Lua
 - GitHub CLI (`gh`) for the issue and PR skills; 2.94 or newer for issue types and relation flags (older versions use the REST fallback of `github-issues`)
-- Language servers for LSP features: rust-analyzer, typescript-language-server, one of basedpyright, pyright, ty, or pyrefly for Python, luau-lsp, lua-language-server (see [LSP Support](#lsp-support))
+- Language servers for LSP features: rust-analyzer, typescript-language-server, one of basedpyright, pyright, ty, or pyrefly for Python, gopls for Go, luau-lsp, lua-language-server (see [LSP Support](#lsp-support))
 - On Amazon Bedrock, Google Cloud's Agent Platform and Microsoft Foundry: the agents pin the model IDs `claude-opus-5-5` (5 agents) and `claude-sonnet-5-5` (10 agents), and an agent whose pinned model is not enabled for the account fails to start. Enable both models, or set `CLAUDE_CODE_SUBAGENT_MODEL` together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` to run every agent on one available model (see the table below)
 
 ### Claude Code settings that affect the plugin
@@ -838,7 +849,7 @@ Agent-team limitations that apply to the team skills: one team per session, no n
 | 1. Read-only roles | `Edit`, `Write`, `NotebookEdit` | For `critic`, `code-reviewer`, `arch-analyst`, `security-analyst`, `researcher`, and `live-tester`: denies the call when the target is an existing file inside the project root and outside its `.local/`. New files (handoffs, critic reproducers), a file the same role created with `Write` earlier in the same session (so a critic can iterate on its reproducer; the record is written at `PreToolUse`, so a denied or failed `Write` still leaves one, and the plan critic and `impl-critic` share the `critic` role), `.local/**`, agent memory (`<root>/.claude/agent-memory/`, `<root>/.claude/agent-memory-local/`, and anything inside the Claude config dir, `~/.claude` or `$CLAUDE_CONFIG_DIR`), and any other path outside the root such as `/tmp` are allowed |
 | 2. Protected tests | `Edit`, `Write`, `NotebookEdit` | While `<root>/.local/protected-tests` exists, denies every caller on each path it lists (one root-relative path per line, dedicated test files only). Listed files are matched by file identity, so a symlink or hard link does not slip past. A resolved dev-agents role is also denied editing the marker itself; the main session and unresolved callers may |
 | 3. Only the lead commits | `Bash` | Denies `git commit` and `git push` for a resolved dev-agents role. The command is tokenized (quotes, heredocs, `$(...)`, backticks, `bash -c`, `eval`, and the `env`, `command`, `builtin`, `exec`, `sudo`, `xargs`, `nice`, `time`, `timeout`, `nohup`, `stdbuf`, `noglob`, `if`/`while`/`!`/`{` prefixes, a superset of the wrappers Claude Code's own permission matcher strips), so it also catches `git -C "dir" commit`, `/usr/bin/git`, a quoted or quote-split `git` (`"gi"t`, `c\ommit`), io-number redirects before the command (`2>&1 git commit`), and backslash continuations, while the text of a quoted `--body` or a quoted heredoc is never mistaken for a command. A heredoc or here-string fed to `bash`, `sh`, `zsh`, or `dash` is read as a script, and `$(...)` or a backtick in an unquoted-delimiter heredoc body is read as a command. The main session, unresolved callers, and other plugins' agents are never blocked. A dev-agents agent run standalone as a subagent counts as a resolved role, so it cannot commit either |
-| 4. Dependency existence | `Bash` | For every caller: denies `cargo add`, `npm`/`pnpm`/`yarn`/`bun` `add`, `install`, or `i`, `wally add`, `pesde add`, and the Python installs `uv add`, `uv pip install`, `uv tool install`, `pip install` (`pip3` too), `python -m pip install`, `poetry add`, `pdm add`, `pipenv install`, and `pipx install` (also behind `uv`, `poetry`, `pdm`, `pipenv`, or `hatch` `run`) of a plain registry name when crates.io, registry.npmjs.org, api.wally.run, registry.pesde.dev, or pypi.org reports it does not exist (at most 5 names per call). Exempt: `--path`, `--git`, `--registry`, `--index`, URL, `file:`, `git+`, `workspace:`, and `link:` specs. Python exemptions: any run with `-i`/`--index-url`, `--extra-index-url`, `--default-index`, `--find-links`, `--no-index`, `--source`, or `--pypi-mirror`; paths, wheels and archives, URLs, `git+` specs, and `name @ url`; the arguments of `-r` and `-e`. Any run with a non-default registry (custom `registry=` or a scoped registry in `.npmrc`/`.yarnrc`, custom `[registries.*]` or `replace-with` in cargo config, or the matching env vars; default-registry auth lines and `crates-io` protocol settings do not count), found in the project (including `.cargo/config*` in parent directories), in the user's files (`~/.npmrc`, `~/.yarnrc*`, `$NPM_CONFIG_USERCONFIG`, `$CARGO_HOME/config.toml`), or in the environment. For PyPI a non-default index is an index table with a non-PyPI `url` in `pyproject.toml` (`[[tool.uv.index]]`, `[[tool.poetry.source]]`, `[[tool.pdm.source]]`) or in `uv.toml`, `pdm.toml`, or `Pipfile`; index keys (`index-url`, `extra-index-url`, `find-links`, `no-index`) in `pyproject.toml`, `uv.toml`, `pdm.toml`, `Pipfile`, or the pip config files; or one of the env vars `UV_INDEX`, `UV_DEFAULT_INDEX`, `UV_INDEX_URL`, `UV_EXTRA_INDEX_URL`, `UV_FIND_LINKS`, `UV_NO_INDEX`, `PIP_INDEX_URL`, `PIP_EXTRA_INDEX_URL`, `PIP_FIND_LINKS`, `PIP_NO_INDEX`, `PDM_PYPI_URL`, and `PIPENV_PYPI_MIRROR`; PyPI itself declared as the index does not count. A scoped npm package missing from the public registry only warns, since it may live on a private one. `Edit` or `Write` of `Cargo.toml`, `package.json`, `wally.toml`, `pesde.toml`, `pyproject.toml`, `requirements*.txt`, or `requirements*.in` only warns about newly added dependency lines that are not found; lines with a `path`, `git`, `workspace`, or `registry` key, npm object-valued entries, scoped npm names, and projects with an alternative registry are not looked up, so those names are never sent to a registry. In `pyproject.toml` the lookup covers quoted requirement strings that carry a version specifier or extras, and in the requirements files whole requirement lines; bare quoted names and `[tool.poetry.dependencies]` keys are not looked up. Lookups use `curl -q` with `--connect-timeout 2` and `-m 5`. A network error allows with a warning. The same tokenizer as rule 3 finds the commands, so `sudo npm install x`, `xargs cargo add x`, and `yarn workspace app add x` are checked (the workspace name is not a package), while package-manager words inside a quoted string are not; a non-literal word (`$VAR`, `$(...)`, a glob) is never treated as a package name. Only nonexistent packages are denied; an existing crates.io or npm package that is younger than `DEV_AGENTS_DEP_MIN_AGE_DAYS` (default 30) or has fewer than `DEV_AGENTS_DEP_MIN_DOWNLOADS` (default 100) downloads (last 90 days on crates.io, last month on npm and on PyPI, the warning names the window; the first upload of a PyPI package comes from the PyPI JSON API, its downloads from pypistats.org) only warns, including for hand-edited manifests. A metric missing from a 200 response gives no warning; a failed npm or pypistats.org downloads request warns that downloads were not verified; wally and pesde are checked for existence only. Lookups stop after 15 seconds per hook call |
+| 4. Dependency existence | `Bash` | For every caller: denies `cargo add`, `npm`/`pnpm`/`yarn`/`bun` `add`, `install`, or `i`, `wally add`, `pesde add`, and the Python installs `uv add`, `uv pip install`, `uv tool install`, `pip install` (`pip3` too), `python -m pip install`, `poetry add`, `pdm add`, `pipenv install`, `pipx install`, and the Go installs `go get` and `go install <pkg>@<version>` (also behind `uv`, `poetry`, `pdm`, `pipenv`, or `hatch` `run`) of a plain registry name when crates.io, registry.npmjs.org, api.wally.run, registry.pesde.dev, pypi.org, or proxy.golang.org reports it does not exist (at most 5 names per call). Exempt: `--path`, `--git`, `--registry`, `--index`, URL, `file:`, `git+`, `workspace:`, and `link:` specs. Python exemptions: any run with `-i`/`--index-url`, `--extra-index-url`, `--default-index`, `--find-links`, `--no-index`, `--source`, or `--pypi-mirror`; paths, wheels and archives, URLs, `git+` specs, and `name @ url`; the arguments of `-r` and `-e`. Any run with a non-default registry (custom `registry=` or a scoped registry in `.npmrc`/`.yarnrc`, custom `[registries.*]` or `replace-with` in cargo config, or the matching env vars; default-registry auth lines and `crates-io` protocol settings do not count), found in the project (including `.cargo/config*` in parent directories), in the user's files (`~/.npmrc`, `~/.yarnrc*`, `$NPM_CONFIG_USERCONFIG`, `$CARGO_HOME/config.toml`), or in the environment. For PyPI a non-default index is an index table with a non-PyPI `url` in `pyproject.toml` (`[[tool.uv.index]]`, `[[tool.poetry.source]]`, `[[tool.pdm.source]]`) or in `uv.toml`, `pdm.toml`, or `Pipfile`; index keys (`index-url`, `extra-index-url`, `find-links`, `no-index`) in `pyproject.toml`, `uv.toml`, `pdm.toml`, `Pipfile`, or the pip config files; or one of the env vars `UV_INDEX`, `UV_DEFAULT_INDEX`, `UV_INDEX_URL`, `UV_EXTRA_INDEX_URL`, `UV_FIND_LINKS`, `UV_NO_INDEX`, `PIP_INDEX_URL`, `PIP_EXTRA_INDEX_URL`, `PIP_FIND_LINKS`, `PIP_NO_INDEX`, `PDM_PYPI_URL`, and `PIPENV_PYPI_MIRROR`; PyPI itself declared as the index does not count. A scoped npm package missing from the public registry only warns, since it may live on a private one. `Edit` or `Write` of `Cargo.toml`, `package.json`, `wally.toml`, `pesde.toml`, `pyproject.toml`, `requirements*.txt`, or `requirements*.in` only warns about newly added dependency lines that are not found; lines with a `path`, `git`, `workspace`, or `registry` key, npm object-valued entries, scoped npm names, and projects with an alternative registry are not looked up, so those names are never sent to a registry. In `pyproject.toml` the lookup covers quoted requirement strings that carry a version specifier or extras, and in the requirements files whole requirement lines; bare quoted names and `[tool.poetry.dependencies]` keys are not looked up. Lookups use `curl -q` with `--connect-timeout 2` and `-m 5`. A network error allows with a warning. The same tokenizer as rule 3 finds the commands, so `sudo npm install x`, `xargs cargo add x`, and `yarn workspace app add x` are checked (the workspace name is not a package), while package-manager words inside a quoted string are not; a non-literal word (`$VAR`, `$(...)`, a glob) is never treated as a package name. Only nonexistent packages are denied; an existing crates.io or npm package that is younger than `DEV_AGENTS_DEP_MIN_AGE_DAYS` (default 30) or has fewer than `DEV_AGENTS_DEP_MIN_DOWNLOADS` (default 100) downloads (last 90 days on crates.io, last month on npm and on PyPI, the warning names the window; the first upload of a PyPI package comes from the PyPI JSON API, its downloads from pypistats.org) only warns, including for hand-edited manifests. A metric missing from a 200 response gives no warning; a failed npm or pypistats.org downloads request warns that downloads were not verified; wally and pesde are checked for existence only; a Go module path is checked on proxy.golang.org for existence and age, never for downloads (Go publishes no download counts), and `Edit` or `Write` of `go.mod` warns about `require` lines added by hand, since `go get` and `go mod tidy` keep them consistent with `go.sum`. Lookups stop after 15 seconds per hook call |
 
 The project root is the git toplevel of the target file's nearest existing directory (fallback: the payload `cwd`), never `$CLAUDE_PROJECT_DIR`, so the hooks work inside `solve-issue` worktrees. Targets are canonicalized first (symlinks and `..`), and compared by file identity and, on case-folding volumes, case-insensitively (rules 1 and 2), so `.local/../src` does not pass the `.local/` check. A `..` that follows a missing directory cannot be resolved: it is denied for read-only roles and while the marker exists.
 
@@ -865,13 +876,14 @@ In Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, Claude Code 2.1.323+, term
 
 ## LSP Support
 
-The plugin configures five language server entries in `.lsp.json`. Each starts the first time Claude edits a file with one of its extensions; a missing binary shows as `Executable not found in $PATH` in the `/plugin` Errors tab and does not affect the other servers.
+The plugin configures six language server entries in `.lsp.json`. Each starts the first time Claude edits a file with one of its extensions; a missing binary shows as `Executable not found in $PATH` in the `/plugin` Errors tab and does not affect the other servers.
 
 | Server | Extensions | Install |
 |---|---|---|
 | `rust-analyzer` | `.rs` | `rustup component add rust-analyzer` (or `brew install rust-analyzer`) |
 | `typescript-language-server` | `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` | `npm install -g typescript-language-server typescript` |
 | Python type checker's server (`basedpyright-langserver`, `pyright-langserver`, `ty server`, or `pyrefly lsp`), started by `scripts/python-lsp.sh` | `.py`, `.pyi` | `uv tool install basedpyright` (or pyright, ty, pyrefly), or keep the checker as a dev dependency: the launcher puts the project's `.venv` first on `PATH` |
+| `gopls`, started by `scripts/go-lsp.sh` | `.go` | `go install golang.org/x/tools/gopls@latest`, or pin it with a `tool` directive in `go.mod` |
 | `luau-lsp` | `.luau`, and `.lua` in Luau projects | `rokit add JohnnyMorganz/luau-lsp` (or a release binary on `PATH`) |
 | `lua-language-server` | `.lua` in projects without Luau markers | `brew install lua-language-server` (or a LuaLS release binary) |
 
@@ -884,6 +896,8 @@ What Claude gains:
 Agents use these features under the cross-profile language-server rule of the `stack` skill: they read the diagnostics after each edit, ask the server (hover, go to definition, find references, go to implementation) instead of assuming types and dependency APIs, and still run the type-check command as the gate.
 
 rust-analyzer is configured with Clippy checks on save, all Cargo features, inlay hints, and proc-macro support. It starts through `scripts/rust-lsp.sh`: when the project's `rust-toolchain.toml` lacks the `rust-analyzer` component, the rustup proxy would exit with an error, so the script runs the default toolchain's rust-analyzer instead. Add `"rust-analyzer"` to the toolchain's `components` to use the matching version.
+
+Go files go through `scripts/go-lsp.sh`. It starts the first gopls it finds: the one pinned by the `tool` directive of the root `go.mod`, then `gopls` on `PATH`, then `GOBIN` and `GOPATH/bin`, where `go install` puts it but `PATH` often does not reach. staticcheck checks are on. When no gopls is found, the launcher reports the install command on stderr.
 
 Luau and Lua files go through `scripts/lua-lsp.sh`. In Rojo or Wally projects it passes the Roblox type definitions to luau-lsp: it downloads them from `luau-lsp.pages.dev` into `~/.cache/dev-agents/` and refreshes them weekly. Set `LUAU_LSP_DEFINITIONS=<path>` to use your own file. `.lua` files go to luau-lsp when the project has a Luau marker (`default.project.json`, `wally.toml`, `pesde.toml`, `.luaurc`, `.config.luau`), and to lua-language-server otherwise. luau-lsp reads `sourcemap.json` at the project root, so keep `rojo sourcemap --watch -o sourcemap.json` running to resolve requires.
 
@@ -903,6 +917,7 @@ This plugin includes a complete DevContainer configuration for isolated developm
 - Plugin auto-installed and ready to use
 - Rust development tools (cargo-nextest, cargo-audit, sccache, etc.)
 - TypeScript tooling (typescript, typescript-language-server, pnpm)
+- Go tooling: Go 1.27.5 (pinned, checksum-verified release archive), `gopls`, `govulncheck`, and golangci-lint v2.16.0
 - Python tooling: `uv` (a pinned, checksum-verified release binary) plus `basedpyright` and `ruff`, installed with `uv tool install`
 - Luau/Lua tooling: `rokit`, `luau-lsp`, and `lua-language-server` (pinned, checksum-verified release binaries) next to stylua and selene
 - Git identity: the Dev Containers extension copies your host git config; the container mounts no host `.gitconfig` and runs no host-side command, so a missing host file or a Windows host without WSL does not block creation
