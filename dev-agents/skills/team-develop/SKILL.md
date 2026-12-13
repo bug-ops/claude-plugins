@@ -161,7 +161,7 @@ Every spawn prompt starts with the `team-lead` spawn template (`{template}` belo
 
 On every handoff with `follow_ups` above 0, add its path to the follow-up list for Step 7. Parallel developers stay apart through module ownership; validators are report-only. The prompt rules always apply; the plugin's hooks back read-only roles, protected tests, and lead-only commits best-effort where the payload identifies the role (see the README Hooks section).
 
-**Spawn form**: every spawn uses the `team-lead` form. The shorthand `Agent(<agent>, "<task>")` in the reduced chains means `Agent(subagent_type: "dev-agents:<agent>", name: "<name>", description: ..., prompt: "{template}\n\n<task>\n\nHandoffs: ...")`, with the name from this table, which is also the Owner column of each chain:
+**Spawn form**: every spawn uses the `team-lead` form. The shorthand `Agent(<agent>, "<task>")` in the reduced chains means `Agent(subagent_type: "dev-agents:<agent>", name: "<name>", description: ..., prompt: "{template}\n\n<task>\n\nParents:\n{parents}")`, with the name from this table, which is also the Owner column of each chain:
 
 | Agent | Teammate name |
 |---|---|
@@ -189,17 +189,17 @@ Agent(subagent_type: "dev-agents:architect", name: "architect",
 TaskUpdate(taskId: "plan", owner: "architect", status: "in_progress")
 ```
 
-WAIT for handoff frontmatter + path. A `no_change_needed` status ends the chain (No-Change Outcome). Otherwise `TaskUpdate(taskId: "plan", status: "completed")`.
+WAIT for the architect's Handoff block. A `no_change_needed` status ends the chain (No-Change Outcome). Otherwise `TaskUpdate(taskId: "plan", status: "completed")`.
 
 ## Step 4: Critic (MANDATORY)
 
 ```
 Agent(subagent_type: "dev-agents:critic", name: "critic",
-  prompt: "{template}\n\nCritique the architecture, including plan scope against the request (dimension 9), and assess the Follow-ups entries in the handoffs. Report findings — do NOT write code.\n\nRequirement source: {feature-description, issue numbers, spec path}\n\nHandoffs:\n{accumulated frontmatters}")
+  prompt: "{template}\n\nCritique the architecture, including plan scope against the request (dimension 9), and assess the Follow-ups entries in the handoffs. Report findings — do NOT write code.\n\nRequirement source: {feature-description, issue numbers, spec path}\n\nParents:\n{parents}")
 TaskUpdate(taskId: "critique", owner: "critic", status: "in_progress")
 ```
 
-WAIT for critic. First settle scope: every item marked `needs user approval` in the architect's Scope section or flagged `obtain user approval` in the critic's Scope Ledger goes to the user through `AskUserQuestion` (keep or drop, one question per item, up to four per call). Then check `verdict` in the critic's inline frontmatter:
+WAIT for critic. First settle scope: every item marked `needs user approval` in the architect's Scope section or flagged `obtain user approval` in the critic's Scope Ledger goes to the user through `AskUserQuestion` (keep or drop, one question per item, up to four per call). Then check `verdict` in the critic's Handoff block:
 - `critical` or `significant` → `SendMessage(to: "architect", ...)` with the critic handoff and the user's scope decisions for redesign (resume, do not re-spawn), then `SendMessage(to: "critic", ...)` to re-run the critique. At most 3 critique rounds (a round = redesign + re-run): when the third still returns `critical` or `significant`, ask the user with `AskUserQuestion` — continue for another round, accept the plan as is, or stop
 - `approved` or `minor` → send the user's scope decisions, if any, to the architect to record in the plan (dropped items leave it), then proceed to Step 4.5
 
@@ -219,7 +219,7 @@ Runs after Step 4.5 and before any developer starts (in a reduced chain started 
 
 ```
 Agent(subagent_type: "dev-agents:testing-engineer", name: "tester",
-  prompt: "{template}\n\nTests-first mode: write failing acceptance tests from the acceptance criteria and the plan's Contracts. Dedicated test files only, no in-module tests. Tests target the API as the plan declares it, even though it does not exist yet. Do NOT edit source.\n\nRequirement source: {feature-description, issue numbers, spec path}\nHandoffs:\n{accumulated frontmatters}")
+  prompt: "{template}\n\nTests-first mode: write failing acceptance tests from the acceptance criteria and the plan's Contracts. Dedicated test files only, no in-module tests. Tests target the API as the plan declares it, even though it does not exist yet. Do NOT edit source.\n\nRequirement source: {feature-description, issue numbers, spec path}\nParents:\n{parents}")
 ```
 
 Spawn it with the ownership line `Code ownership: tester creates and edits only the acceptance test files it lists; developers edit source. Only team-lead commits.` WAIT for its handoff. A criterion the tester cannot express as a test (no testable behaviour) is reported in the handoff and goes to the user through `AskUserQuestion`.
@@ -251,12 +251,12 @@ TaskUpdate(taskId: "implement-{b}", addBlockedBy: ["acceptance-tests"])
 // update validate-* to block on all implement-* tasks (validate-live also keeps verify-contract)
 
 Agent(subagent_type: "dev-agents:developer", name: "developer-a",
-  prompt: "{template}\n\nImplement only: {a description}. Do NOT touch modules owned by parallel developers.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nHandoffs:\n{accumulated frontmatters}")
+  prompt: "{template}\n\nImplement only: {a description}. Do NOT touch modules owned by parallel developers.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
 Agent(subagent_type: "dev-agents:developer", name: "developer-b",
-  prompt: "{template}\n\nImplement only: {b description}. Do NOT touch modules owned by parallel developers.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nHandoffs:\n{accumulated frontmatters}")
+  prompt: "{template}\n\nImplement only: {b description}. Do NOT touch modules owned by parallel developers.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
 ```
 
-WAIT for ALL parallel developers before validation. Accumulate all handoffs.
+WAIT for ALL parallel developers before validation: their handoffs are the parents of every validator.
 
 A developer already spawned for the Step 4.6 stubs is resumed with `SendMessage` (same task text, plus the protected files) instead of spawned a second time.
 
@@ -264,7 +264,7 @@ A developer already spawned for the Step 4.6 stubs is resumed with `SendMessage`
 
 ```
 Agent(subagent_type: "dev-agents:developer", name: "developer",
-  prompt: "{template}\n\nImplement based on architect's plan.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nHandoffs:\n{accumulated frontmatters}")
+  prompt: "{template}\n\nImplement based on architect's plan.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
 TaskUpdate(taskId: "implement", owner: "developer", status: "in_progress")
 ```
 
@@ -274,16 +274,16 @@ WAIT for developer's handoff.
 
 ```
 Agent(subagent_type: "dev-agents:testing-engineer",     name: "tester",
-  prompt: "{template}\n\nValidate test coverage. Report findings — do NOT edit source.\nHandoffs: {accumulated}")
+  prompt: "{template}\n\nValidate test coverage. Report findings — do NOT edit source.\nParents:\n{parents}")
 // the tester and live-tester from Step 4.6 are still alive: resume them with SendMessage instead of spawning a second one
 Agent(subagent_type: "dev-agents:performance-engineer", name: "perf",
-  prompt: "{template}\n\nAnalyze performance. Report findings — do NOT edit source.\nHandoffs: {accumulated}")
+  prompt: "{template}\n\nAnalyze performance. Report findings — do NOT edit source.\nParents:\n{parents}")
 Agent(subagent_type: "dev-agents:security-maintenance", name: "security",
-  prompt: "{template}\n\nSecurity audit. Report findings — do NOT edit source.\nHandoffs: {accumulated}")
+  prompt: "{template}\n\nSecurity audit. Report findings — do NOT edit source.\nParents:\n{parents}")
 Agent(subagent_type: "dev-agents:critic",               name: "impl-critic",
-  prompt: "{template}\n\nCritique implementation: logical gaps, missing edge cases, and diff scope against the plan (dimension 9), and assess the Follow-ups entries in the handoffs. Report only — do NOT write code.\nRequirement source: {feature-description, issue numbers, spec path}\nFirst pass: review the diff against the requirement source only, and write your findings down before reading any handoff.\nSecond pass: read the handoffs only to filter your findings against scope and recorded deviations. Follow-ups to assess: {handoff paths with follow_ups > 0, or none}\nHandoffs: {accumulated}")
+  prompt: "{template}\n\nCritique implementation: logical gaps, missing edge cases, and diff scope against the plan (dimension 9), and assess the Follow-ups entries in the handoffs. Report only — do NOT write code.\nRequirement source: {feature-description, issue numbers, spec path}\nFirst pass: review the diff against the requirement source only, and write your findings down before reading any handoff.\nSecond pass: read the handoffs only to filter your findings against scope and recorded deviations. Follow-ups to assess: {handoff paths with follow_ups > 0, or none}\nParents:\n{parents}")
 Agent(subagent_type: "dev-agents:live-tester", name: "live-tester",   // only when verify-contract exists
-  prompt: "{template}\n\nRun your verification contract under .local/testing/contracts/ against the built artifact in the working tree (do not switch branches). Report the result per criterion — do NOT edit source.\nHandoffs: {accumulated}")
+  prompt: "{template}\n\nRun your verification contract under .local/testing/contracts/ against the built artifact in the working tree (do not switch branches). Report the result per criterion — do NOT edit source.\nParents:\n{parents}")
 ```
 
 WAIT for ALL validator handoff messages (four, five with `validate-live`). A failed contract criterion blocks review: send it to the owning developer like a review finding. Apply the Evidence check (Step 4) to the impl-critic handoff before the scope gate.
@@ -306,14 +306,14 @@ The skill picks its own mode. Usually it forks into a background subagent: WAIT 
 
 ```
 Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer",
-  prompt: "{template}\n\nReview implementation. Triage every follow-up and every new TODO/FIXME/HACK/XXX marker in the diff, and file the issues (your Follow-up Sources and Filing sections).\n\nRequirement source: {feature-description, issue numbers, spec path}\nFirst pass: review the diff against the requirement source only, and write your findings down before reading any handoff.\nSecond pass: read the handoffs only to filter your findings against scope and recorded deviations.\n\nFollow-ups to triage: {handoff paths with follow_ups > 0, or none}\nCritic follow-up assessments: {critic and impl-critic handoff paths}\n\nHandoffs:\n{all accumulated frontmatters}")
+  prompt: "{template}\n\nReview implementation. Triage every follow-up and every new TODO/FIXME/HACK/XXX marker in the diff, and file the issues (your Follow-up Sources and Filing sections).\n\nRequirement source: {feature-description, issue numbers, spec path}\nFirst pass: review the diff against the requirement source only, and write your findings down before reading any handoff.\nSecond pass: read the handoffs only to filter your findings against scope and recorded deviations.\n\nFollow-ups to triage: {handoff paths with follow_ups > 0, or none}\nCritic follow-up assessments: {critic and impl-critic handoff paths}\n\nParents:\n{parents}")
 ```
 
 WAIT for reviewer's handoff. Apply the Evidence check (Step 4) to its CRITICAL and IMPORTANT correctness findings before Step 8. Security items the reviewer reports for the private advisory process go to the user; never open a public issue for them.
 
 ## Step 8: Fix-Review Cycle
 
-Check `verdict` in the reviewer's inline frontmatter (no file read needed):
+Check `verdict` in the reviewer's Handoff block (no file read needed):
 
 CRITICAL and IMPORTANT findings block approval. A SUGGESTION or NITPICK outside the change (code the diff did not touch, or a concern the task does not cover) never reaches the developer: the reviewer files it through its Filing path and it opens no round. An in-scope SUGGESTION is fixed, or declined with a one-line reason under `Declined Suggestions` in the developer handoff, and the reviewer accepts a reasoned decline. An in-scope NITPICK never opens a fix round: the formatter and linter fix it, and one they cannot fix (naming) rides along with a fix round when one happens, otherwise the reviewer files it as a follow-up issue.
 
@@ -321,14 +321,14 @@ If `verdict: changes_requested`, send each finding to the developer that owns it
 
 ```
 SendMessage(to: "developer", summary: "Fix review issues",
-  message: "Fix every CRITICAL and IMPORTANT issue from review. For each in-scope SUGGESTION, fix it or decline it with a one-line reason under Declined Suggestions in your handoff. Run the formatter and linter for NITPICKs; fix the rest only if listed here.\n\nReviewer frontmatter:\n{inline}\nFile: {path}\nIssue numbers for markers the reviewer filed: {list, rewrite each marker as TODO(#N)}")
+  message: "Fix every CRITICAL and IMPORTANT issue from review. For each in-scope SUGGESTION, fix it or decline it with a one-line reason under Declined Suggestions in your handoff. Run the formatter and linter for NITPICKs; fix the rest only if listed here.\n\nParents:\n{reviewer handoff path}\nIssue numbers for markers the reviewer filed: {list, rewrite each marker as TODO(#N)}")
 ```
 
 WAIT for the developer's new handoff. When the fix diff changes logic (not only names, comments, or formatting), `SendMessage` the fix diff to `impl-critic` and `tester` (where the chain has them) to re-check it, and to `live-tester` when it ran in Step 6, and WAIT for all of them. Apply the Evidence check (Step 4) to what they report. Run the Scope gate (Step 6) again on every new Scope Ledger entry from the impl-critic re-check, and settle each before the reviewer re-review. Then pass to the reviewer:
 
 ```
 SendMessage(to: "reviewer", summary: "Re-review after fixes",
-  message: "Re-review after fixes. Check only your previous findings and the fix diff; report no new SUGGESTION or NITPICK on code the fix did not change. Accept a reasoned decline of a SUGGESTION and list it under Declined Suggestions; file every NITPICK the fix left unresolved as a follow-up issue.\n\nDeveloper frontmatter:\n{inline}\nFile: {path}")
+  message: "Re-review after fixes. Check only your previous findings and the fix diff; report no new SUGGESTION or NITPICK on code the fix did not change. Accept a reasoned decline of a SUGGESTION and list it under Declined Suggestions; file every NITPICK the fix left unresolved as a follow-up issue.\n\nParents:\n{developer handoff path, and the re-check handoffs of this round}")
 ```
 
 WAIT for the reviewer. Repeat until `verdict: approved`, at most 3 rounds (a round = fix + re-review). When the third re-review still returns `changes_requested`, ask the user with `AskUserQuestion` — continue for another round, accept the current state, or stop.
@@ -363,19 +363,24 @@ The PR body lists every issue from the reviewer's Follow-up Issues section under
 
 Per the `team-lead` protocol (Shutdown), shut down an agent once no later step will message it. These stay alive until the commit, because the scope gate, Step 6.5, the critique re-run, and the fix cycle address them: the architect (when the chain has one), every developer or chain owner (`writer`, `cicd`, `sdd-orchestrator`), `impl-critic`, `tester`, `live-tester` (when it ran), and `reviewer`. The plan `critic` also stays until the Step 4.5 approval, because its `adjust` option re-runs the critique. Shut down the rest after their handoff. After the commit, shut down everyone left.
 
-## Handoff Accumulation
+## Handoff Parents
 
-Pass inline frontmatter to each subsequent agent — no file reads for routing:
+`{parents}` in a prompt is the `Parents:` list of the `team-lead` spawn form: one path per line, the latest handoff of each role the agent builds on directly. The agent reaches older handoffs through their `parent` ids, so the lead never passes the whole chain.
 
 ```
-After architect:    [architect]
-After critic:       [architect, critic]
-After developer(s): [architect, critic, developer-a, developer-b, ...]
-After validators:   [architect, critic, developer(s), tester, perf, security, impl-critic]
-Reviewer gets all of the above.
+architect:            none (the task, issue, or spec)
+critic:               architect
+architect (redesign): critic
+tester, live-tester:  architect, critic (Step 4.6)
+developer(s):         architect, critic; plus tester when Step 4.6 ran
+validators:           every developer handoff
+reviewer:             every validator handoff
+developer (fix):      reviewer
+reviewer (re-review): developer, plus this round's re-check handoffs
+sdd-orchestrator:     reviewer (Step 8.5)
 ```
 
-When parallel developers are used, accumulate all their handoffs before spawning any validator.
+Reduced chains apply the same rule: an agent's parents are the handoffs its step consumes. When parallel developers are used, wait for all of them before spawning any validator.
 
 ## Workflow Templates
 
@@ -421,7 +426,7 @@ Spawn order:
    - `Agent(subagent_type: "dev-agents:critic", name: "impl-critic", ...)` — critique the fix: missed edge cases, incomplete root-cause coverage.
    - `SendMessage(to: "live-tester", ...)` — run the contract against the built artifact when step 2 spawned it.
    WAIT for ALL handoffs. A failed contract criterion blocks review.
-4. `Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer", ...)` — review, with tester + impl-critic handoffs accumulated. WAIT.
+4. `Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer", ...)` — review, with the tester and impl-critic handoffs as parents. WAIT.
 5. Fix-review cycle (Step 8) if needed.
 6. Commit (Step 9), shutdown (Step 10).
 
@@ -460,7 +465,7 @@ Spawn order:
    - `Agent(testing-engineer, "Run full test suite, confirm no behavioral changes")`.
    - `Agent(subagent_type: "dev-agents:critic", name: "impl-critic", "Critique the refactor: confirm behavior is preserved, flag any hidden semantic drift")`.
    WAIT for BOTH handoffs.
-4. `Agent(code-reviewer)` — with tester + impl-critic handoffs accumulated. WAIT.
+4. `Agent(code-reviewer)` — with the tester and impl-critic handoffs as parents. WAIT.
 5. Fix-review cycle if needed; commit; shutdown.
 
 ### Workflow: Security
@@ -491,7 +496,7 @@ Spawn order:
 1. `Agent(security-maintenance, "Audit: {scope}")` — WAIT. For RUSTSEC or GHSA advisories include advisory ID and link in the spawn prompt.
 2. `Agent(developer, "Apply fixes from security handoff")` — WAIT.
 3. `Agent(subagent_type: "dev-agents:critic", name: "impl-critic", "Critique the security fix: incomplete mitigation, new attack surface, missed edge cases. Report only — do NOT write code")` — WAIT.
-4. `Agent(code-reviewer)` — with security + impl-critic handoffs accumulated. WAIT.
+4. `Agent(code-reviewer)` — with the security and impl-critic handoffs as parents. WAIT.
 5. Fix-review cycle if needed; commit; shutdown.
 
 Skip `audit` (start at developer) if the task already specifies the CVE/RUSTSEC/GHSA and the required fix.
@@ -553,7 +558,7 @@ Spawn order:
 
 1. `Agent(developer, "Bump: {package@version, `cargo update`, or `npm update`}")` — WAIT.
 2. Spawn `security-maintenance`, `testing-engineer`, and `critic` (name: "impl-critic", critique API-breakage adapters — report only) **in parallel** after developer. WAIT for all three handoffs.
-3. `Agent(code-reviewer)` with all four handoffs accumulated. WAIT.
+3. `Agent(code-reviewer)` with all four handoffs as parents. WAIT.
 4. Fix-review cycle if needed; commit; shutdown.
 
 For major version bumps (semver-breaking): escalate to `refactoring` chain — API breakage usually needs architect-level decisions on adapter shape.
@@ -657,9 +662,9 @@ Spawn order:
 
 0. Run Step 2.5 (Clarify) and pass the answers to `architect` and `sdd-orchestrator` in a `Clarifications:` line.
 1. `Agent(subagent_type: "dev-agents:architect", name: "architect", ..., "Design plan only — NO implementation code, NO edits to source files. Produce a written plan covering: scope, assumptions, alternatives considered, trade-offs, open questions. Target: {desc}")` — WAIT for handoff.
-2. `Agent(subagent_type: "dev-agents:critic", name: "critic", ..., "Critique the plan. Report findings — do NOT write code.\nHandoffs:\n{architect}")` — WAIT. Apply the same verdict gate as Step 4 of the full pipeline: `critical` or `significant` → pass critic handoff back to architect, re-run critic; `approved` or `minor` → proceed to sdd-orchestrator.
-3. `Agent(subagent_type: "dev-agents:sdd-orchestrator", name: "sdd-orchestrator", ..., "Convert the approved plan and critic findings into a complete spec package under specs/{feature-slug}/. Produce spec → plan (with Contracts) → tasks; run BRD → SRS → NFR first only when {the task text asks for them, or the work is a new system — otherwise omit this clause}. When a capability spec already exists under specs/, write a delta file per the sdd skill's Delta Model instead of rewriting it. Cite the architect plan and critic concerns as inputs in the spec body. You run non-interactively: follow your Non-Interactive Mode. Spec root: specs/{feature-slug}/ (no NNN prefix, no MOC or constitution links). Do NOT write or edit any source files outside specs/{feature-slug}/.\nHandoffs:\n{architect, critic}")` — WAIT.
-4. `Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer", ..., "Final review of the spec at specs/{feature-slug}/. Check: completeness (every spec requirement traced to the plan and to tasks; BRD and SRS links only when those documents exist), internal consistency, acceptance criteria are testable, NFRs are measurable, open questions are explicit, no implicit assumptions. Verify spec files are well-formed (fy lint on any YAML, links resolve). Do NOT review for code quality — there is no code yet.\nHandoffs:\n{architect, critic, sdd-orchestrator}")` — WAIT.
+2. `Agent(subagent_type: "dev-agents:critic", name: "critic", ..., "Critique the plan. Report findings — do NOT write code.\nParents:\n{architect}")` — WAIT. Apply the same verdict gate as Step 4 of the full pipeline: `critical` or `significant` → pass critic handoff back to architect, re-run critic; `approved` or `minor` → proceed to sdd-orchestrator.
+3. `Agent(subagent_type: "dev-agents:sdd-orchestrator", name: "sdd-orchestrator", ..., "Convert the approved plan and critic findings into a complete spec package under specs/{feature-slug}/. Produce spec → plan (with Contracts) → tasks; run BRD → SRS → NFR first only when {the task text asks for them, or the work is a new system — otherwise omit this clause}. When a capability spec already exists under specs/, write a delta file per the sdd skill's Delta Model instead of rewriting it. Cite the architect plan and critic concerns as inputs in the spec body. You run non-interactively: follow your Non-Interactive Mode. Spec root: specs/{feature-slug}/ (no NNN prefix, no MOC or constitution links). Do NOT write or edit any source files outside specs/{feature-slug}/.\nParents:\n{architect, critic}")` — WAIT.
+4. `Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer", ..., "Final review of the spec at specs/{feature-slug}/. Check: completeness (every spec requirement traced to the plan and to tasks; BRD and SRS links only when those documents exist), internal consistency, acceptance criteria are testable, NFRs are measurable, open questions are explicit, no implicit assumptions. Verify spec files are well-formed (fy lint on any YAML, links resolve). Do NOT review for code quality — there is no code yet.\nParents:\n{sdd-orchestrator}")` — WAIT.
 5. **Fix-review cycle** (Step 8) — but route fix messages to `sdd-orchestrator` instead of `developer`. Reassign `fix-issues.owner` to `sdd-orchestrator` in TaskUpdate. Repeat until the reviewer returns `verdict: approved`, within the Step 8 round limit.
 6. **Commit spec** — team-lead stages and commits `specs/{feature-slug}/` only:
 

@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-3.4.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-3.5.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -168,7 +168,7 @@ claude-plugins/
 │   │   └── plugin.json
 │   ├── .lsp.json              # rust-analyzer, typescript-language-server, Python type checker server, luau-lsp, lua-language-server
 │   ├── .devcontainer/
-│   ├── hooks/                 # PreToolUse guard hook (guard.sh, hooks.json)
+│   ├── hooks/                 # PreToolUse guard and SubagentStop handoff gate (guard.sh, handoff-gate.sh, hooks.json)
 │   ├── agents/                # 15 specialist agents
 │   └── skills/                # 22 skills; stack/references/{rust,typescript,python,luau}/ hold the language rules
 └── [future-plugins]/           # Additional plugins

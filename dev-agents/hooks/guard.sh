@@ -45,8 +45,8 @@
 # ${TMPDIR:-/tmp}/dev-agents-guard-$UID, used only when it is owned by the user and not a symlink.
 
 LC_ALL=C
-KNOWN_ROLES=" architect developer testing-engineer performance-engineer security-maintenance code-reviewer cicd-devops debugger critic sdd-orchestrator live-tester tech-writer researcher arch-analyst security-analyst "
-READ_ONLY_ROLES=" critic code-reviewer arch-analyst security-analyst researcher live-tester "
+# shellcheck source=roles.sh
+source "$(dirname "${BASH_SOURCE[0]}")/roles.sh"
 MAX_DEP_CHECKS=5
 MAX_TOKENIZE_BYTES=32768
 LOOKUP_BUDGET_SECONDS=15
@@ -101,12 +101,6 @@ finish() {
       '{systemMessage:$m,hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$m}}'
   fi
   exit 0
-}
-
-normalize_role() {
-  local r=${1#dev-agents:}
-  [[ -n $r && $KNOWN_ROLES == *" $r "* ]] && echo "$r"
-  return 0
 }
 
 resolve_role() {

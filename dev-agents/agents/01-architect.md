@@ -25,7 +25,7 @@ When scaffolding a new project or asked to generate project documentation: call 
 
 If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure.
 
-Before finishing: write handoff and return frontmatter per the protocol.
+Before finishing: write the handoff and report its Handoff block per the protocol.
 
 Match the length of written deliverables (handoffs, design docs) to what the task needs: cover the substance, do not pad with filler sections, redundant summaries, or boilerplate.
 

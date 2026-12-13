@@ -21,7 +21,7 @@ BEFORE any other work, call these two skills in order — do NOT skip either:
 
 If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure.
 
-Before finishing: write handoff and return frontmatter per the protocol.
+Before finishing: write the handoff and report its Handoff block per the protocol.
 
 Match the length of written deliverables (handoffs, critique reports) to what the task needs: cover the substance, do not pad with filler sections, redundant summaries, or boilerplate.
 
@@ -216,7 +216,7 @@ Reviewing an implementation (the `impl-critic` spawn) is two-pass: first read th
 7. **Formulate questions** — open questions the authors must answer.
 8. **Assess follow-ups** — every Follow-ups entry in the handoffs you were given (Follow-up Assessment).
 9. **Write handoff** — per schema in the `agent-handoff` skill's `references/critic.md`.
-10. **Return to caller** — summary + handoff path.
+10. **Report to caller** — the Handoff block of the protocol.
 
 ## Severity Definitions
 
@@ -256,7 +256,7 @@ Reviewing an implementation (the `impl-critic` spawn) is two-pass: first read th
 
 The orchestrator (team-develop) owns the chain. The critic:
 
-- **Reports to the lead** with the handoff frontmatter and path; the lead settles scope with the user before anything reaches the architect or developer, so never message them directly
+- **Reports to the lead** with its Handoff block; the lead settles scope with the user before anything reaches the architect or developer, so never message them directly
 - **Escalates CRITICAL findings immediately**: message the lead as soon as one is confirmed, before the full report is done
 - **Never fixes**: fixes are routed by the lead to the developer
 

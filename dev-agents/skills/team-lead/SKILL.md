@@ -23,7 +23,9 @@ The team forms implicitly when you spawn the first teammate; there is no team-cr
 
 ## 2. Spawn Template
 
-Fill it for each spawn and put it at the top of the spawn prompt (`{template}` in the orchestrator):
+**Run directory.** Before the first spawn, run `date +%Y-%m-%dT%H-%M-%S` and set `{run-id}` to that timestamp, a dash, and the orchestrator (`develop`, `debug`, `ci`); then `mkdir -p .local/handoff/{run-id}`. Every handoff of the run goes there, so no agent reads a file of an earlier run. A chain started after a hand-off from another orchestrator in the same session (team-debug to team-develop) keeps that run's directory, so its parent ids still resolve.
+
+Fill the template for each spawn and put it at the top of the spawn prompt (`{template}` in the orchestrator):
 
 ```
 You are a teammate in this session's agent team, role `{role}`.
@@ -32,6 +34,7 @@ Stack: {stack}
 Teammates: {names planned for this run}
 Peers: {peer flows the orchestrator allows, or "none — report to the lead only"}
 Task: {task id}
+Handoff dir: .local/handoff/{run-id}
 Code ownership: {the orchestrator's ownership line for this run}. Only team-lead commits.
 
 Handoff (MANDATORY): BEFORE any other work, call Skill(skill: "dev-agents:agent-handoff") and follow it, including its "In an Agent Team" section.
@@ -43,11 +46,12 @@ Every spawn uses this form:
 
 ```
 Agent(subagent_type: "dev-agents:<agent>", name: "<teammate name>", description: "<3-5 words>",
-  prompt: "{template}\n\n<task>\n\nHandoffs:\n<accumulated frontmatters>")
+  prompt: "{template}\n\n<task>\n\nParents:\n<one handoff path per line, or none>")
 ```
 
 - `name` is mandatory: it is the address for every later `SendMessage(to: "<name>")`. A spawn without it cannot be resumed, routed, or shut down.
 - `subagent_type` always carries the `dev-agents:` prefix.
+- `Parents:` lists only the handoffs whose output this agent builds on directly, as the orchestrator's Handoff Parents section says; the agent reaches older ones through their `parent` ids. Keep a teammate name → latest handoff path map for it, and never paste a handoff's frontmatter or body into a prompt.
 - Orchestrator examples may omit `description` or use a shorthand they define; the spawn still has all three fields.
 
 ## 3. Teammate Outcomes
@@ -56,9 +60,9 @@ Every WAIT ends with one of these:
 
 | Outcome (idle notification or message) | Lead action |
 |---|---|
-| Handoff frontmatter + path received | Route on the frontmatter as the orchestrator step says |
-| "stopped at its N-turn limit" (partial result) | `SendMessage(to: "{name}", summary: "Continue", message: "Continue from where you stopped: finish the handoff file and send its frontmatter + path")`. On a second limit, report to the user |
-| `failed: <error>` (API error, rate limit) | Report the error to the user; to continue, re-spawn the role under a fresh suffixed name (`reviewer-2`) with the accumulated handoffs |
+| Handoff block received (path, then `status`, `verdict`, `follow_ups`) | Route on that line as the orchestrator step says |
+| "stopped at its N-turn limit" (partial result) | `SendMessage(to: "{name}", summary: "Continue", message: "Continue from where you stopped: finish the handoff file and send its Handoff block")`. On a second limit, report to the user |
+| `failed: <error>` (API error, rate limit) | Report the error to the user; to continue, re-spawn the role under a fresh suffixed name (`reviewer-2`) with the same `Parents:` list |
 | Idle without a handoff file | The task is not done: resume with `SendMessage` to the same name, never spawn a duplicate |
 
 ## 4. Naming and Isolation
