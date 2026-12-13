@@ -52,6 +52,14 @@ These defaults are the ones `/dev-agents:solve-issue` uses without this file; ch
   uv build   # published distributions only
   ```
   ```bash
+  # Go (run per module without a committed go.work; golangci-lint fmt --diff replaces gofmt when .golangci.yml has a formatters section)
+  test -z "$(gofmt -l .)"
+  go vet ./...
+  golangci-lint run
+  go test -race -shuffle=on ./...
+  go mod tidy -diff
+  ```
+  ```bash
   # Luau / Roblox (tools pinned in rokit.toml; drop the Rojo and definitions steps for Lune projects)
   rokit install
   curl -fsSL -o globalTypes.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.None.d.luau

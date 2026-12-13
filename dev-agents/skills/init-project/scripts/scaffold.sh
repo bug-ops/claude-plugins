@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # backticks in single quotes are Markdown, not expansions
 # Scaffold project infrastructure for the dev-agents plugin.
-# Detects Rust, TypeScript, Python, and Luau/Lua stacks, creates .local/ directories, knowledge base files,
+# Detects Rust, TypeScript, Python, Go, and Luau/Lua stacks, creates .local/ directories, knowledge base files,
 # .gitignore entries, and a project verify skill.
 # Usage: scaffold.sh [--force]
 #   --force regenerates the verify skill; knowledge-base files under .local/testing/ are never overwritten.
@@ -93,6 +93,34 @@ py_scripts() {
     }' "$1"
 }
 
+go_marker() { [[ -f "$1/go.mod" || -f "$1/go.work" ]]; }
+
+# Last element of the `module` path, skipping a `/vN` major-version suffix.
+go_module_name() {
+  awk '/^module[[:space:]]/ {
+      v = $2; gsub(/"/, "", v); sub(/\/v[0-9]+$/, "", v); sub(/.*\//, "", v); print v; exit
+    }' "$1"
+}
+
+# Directories of the `use` directives of a go.work (block and single-line form), one per line.
+go_work_uses() {
+  awk '{ sub(/\/\/.*$/, "") }
+    /^[[:space:]]*use[[:space:]]*\(/ { b = 1; next }
+    b && /^[[:space:]]*\)/ { b = 0; next }
+    b && NF { v = $1; gsub(/"/, "", v); print v; next }
+    /^[[:space:]]*use[[:space:]]+[^(]/ { v = $2; gsub(/"/, "", v); print v }' "$1" \
+    | sed 's|^\./||; s|/$||; s|^$|.|'
+}
+
+# Whether a .go file in directory $1 declares `package main`.
+go_has_main() {
+  local f
+  for f in "$1"/*.go; do
+    if [[ -f "$f" && "$f" != *_test.go ]] && grep -Eq '^package[[:space:]]+main([[:space:]]|$)' "$f"; then return 0; fi
+  done
+  return 1
+}
+
 luau_marker() {
   local d=$1
   [[ -f "$d/default.project.json" || -f "$d/wally.toml" || -f "$d/pesde.toml" || -f "$d/.luaurc" \
@@ -104,6 +132,7 @@ luau_marker() {
 RUST_ROOTS=()
 TS_ROOTS=()
 PY_ROOTS=()
+GO_ROOTS=()
 LUAU_ROOTS=()
 
 if [[ -f Cargo.toml ]]; then
@@ -132,6 +161,14 @@ else
   done
 fi
 
+if go_marker .; then
+  GO_ROOTS+=(.)
+else
+  for f in */go.mod; do
+    if [[ -f "$f" ]]; then GO_ROOTS+=("${f%/go.mod}"); fi
+  done
+fi
+
 if luau_marker .; then
   LUAU_ROOTS+=(.)
 else
@@ -146,10 +183,11 @@ STACKS=""
 [[ ${#RUST_ROOTS[@]} -gt 0 ]] && STACKS="rust"
 [[ ${#TS_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }typescript"
 [[ ${#PY_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }python"
+[[ ${#GO_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }go"
 [[ ${#LUAU_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }luau"
 
 if [[ -z "$STACKS" ]]; then
-  echo "ERROR: no Cargo.toml, package.json, tsconfig.json, Python marker (pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile), or Luau/Lua marker (default.project.json, wally.toml, pesde.toml, .luaurc, .luarc.json, *.rockspec) found at the repository root or one level down. Run from the repository root."
+  echo "ERROR: no Cargo.toml, package.json, tsconfig.json, Python marker (pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile), go.mod, go.work, or Luau/Lua marker (default.project.json, wally.toml, pesde.toml, .luaurc, .luarc.json, *.rockspec) found at the repository root or one level down. Run from the repository root."
   exit 1
 fi
 
@@ -167,6 +205,7 @@ POLYGLOT=false
 RS_ROOT=(); RS_DIR=(); RS_NAME=()
 TS_ROOT=(); TS_DIR=(); TS_NAME=()
 PY_ROOT=(); PY_DIR=(); PY_NAME=()
+GO_ROOT=(); GO_DIR=(); GO_NAME=()
 LU_ROOT=(); LU_NAME=()
 
 add_rust_unit() {
@@ -272,6 +311,25 @@ collect_python() {
   return 0
 }
 
+add_go_unit() {
+  local name=""
+  if [[ -f "$(in_dir "$1" "$2")/go.mod" ]]; then name=$(go_module_name "$(in_dir "$1" "$2")/go.mod"); fi
+  GO_ROOT+=("$1"); GO_DIR+=("$2"); GO_NAME+=("${name:-$(dir_label "$1" "$2")}")
+}
+
+# Units: every go.work `use` directory that holds a go.mod, else the root module.
+collect_go() {
+  local root=$1 work d found=false
+  work=$(in_dir "$root" go.work)
+  if [[ -f "$work" ]]; then
+    while IFS= read -r d; do
+      if [[ -n "$d" && -f "$(in_dir "$root" "$d")/go.mod" ]]; then add_go_unit "$root" "$d"; found=true; fi
+    done < <(go_work_uses "$work")
+  fi
+  if [[ "$found" == false ]]; then add_go_unit "$root" .; fi
+  return 0
+}
+
 # One unit per Luau/Lua root: Wally/pesde package name, rockspec package, Rojo project name, or the directory.
 collect_luau() {
   local root=$1 name="" f
@@ -287,12 +345,14 @@ collect_luau() {
 for r in ${RUST_ROOTS[@]+"${RUST_ROOTS[@]}"}; do collect_rust "$r"; done
 for r in ${TS_ROOTS[@]+"${TS_ROOTS[@]}"}; do collect_ts "$r"; done
 for r in ${PY_ROOTS[@]+"${PY_ROOTS[@]}"}; do collect_python "$r"; done
+for r in ${GO_ROOTS[@]+"${GO_ROOTS[@]}"}; do collect_go "$r"; done
 for r in ${LUAU_ROOTS[@]+"${LUAU_ROOTS[@]}"}; do collect_luau "$r"; done
 
 echo "Detected stacks: $STACKS"
 [[ ${#RS_NAME[@]} -gt 0 ]] && echo "Rust units: ${RS_NAME[*]}"
 [[ ${#TS_NAME[@]} -gt 0 ]] && echo "TypeScript units: ${TS_NAME[*]}"
 [[ ${#PY_NAME[@]} -gt 0 ]] && echo "Python units: ${PY_NAME[*]}"
+[[ ${#GO_NAME[@]} -gt 0 ]] && echo "Go units: ${GO_NAME[*]}"
 [[ ${#LU_NAME[@]} -gt 0 ]] && echo "Luau/Lua units: ${LU_NAME[*]}"
 
 # --- Create directories ---
@@ -369,6 +429,11 @@ done
 i=0
 while [[ $i -lt ${#PY_NAME[@]} ]]; do
   if [[ "$POLYGLOT" == true ]]; then coverage_section "${PY_NAME[$i]} (python)"; else coverage_section "${PY_NAME[$i]}"; fi
+  i=$((i + 1))
+done
+i=0
+while [[ $i -lt ${#GO_NAME[@]} ]]; do
+  if [[ "$POLYGLOT" == true ]]; then coverage_section "${GO_NAME[$i]} (go)"; else coverage_section "${GO_NAME[$i]}"; fi
   i=$((i + 1))
 done
 i=0
@@ -816,6 +881,103 @@ $(py_cmd "$pm" "ruff format --check" "$flags")"
   fi
 }
 
+# --- Verify skill: Go section ---
+
+go_unit_path() {
+  if [[ "$2" == "." ]]; then printf '%s' "$1"; else in_dir "$1" "$2"; fi
+}
+
+# The golangci-lint configuration of the unit, else of the workspace root, or nothing.
+go_lint_config() {
+  local d f
+  for d in "$1" "$2"; do
+    for f in .golangci.yml .golangci.yaml .golangci.toml .golangci.json; do
+      if [[ -f "$(in_dir "$d" "$f")" ]]; then in_dir "$d" "$f"; return 0; fi
+    done
+  done
+  return 0
+}
+
+# Whether go.mod $1 pins golangci-lint with a `tool` directive (single-line or block).
+go_tool_lint() {
+  [[ -f "$1" ]] && awk '/^tool[[:space:]]*\(/ { b = 1; next }
+    b && /^[[:space:]]*\)/ { b = 0; next }
+    (b || /^tool[[:space:]]/) && /golangci-lint/ { found = 1; exit }
+    END { exit !found }' "$1"
+}
+
+verify_go() {
+  local root=$1 i u udir cdp cfg lint d n count units=()
+  i=0
+  while [[ $i -lt ${#GO_NAME[@]} ]]; do
+    if [[ "${GO_ROOT[$i]}" == "$root" ]]; then units+=("$i"); fi
+    i=$((i + 1))
+  done
+
+  printf '## Go%s\n\n' "$(root_suffix "$root")"
+  if [[ -f "$(in_dir "$root" go.work)" ]]; then
+    printf 'Workspace: `go.work`; each module below is checked from its own directory. '
+  fi
+  printf 'Prefer the project task runner (`Makefile`, `justfile`, `Taskfile.yml`, `magefile.go`) when it has one; it encodes the CI setup.\n\n'
+
+  printf '### Build\n\n'
+  for u in "${units[@]}"; do code_block "$(cd_prefix "$(go_unit_path "$root" "${GO_DIR[$u]}")")" "go build ./..."; done
+
+  printf '### Vet\n\n'
+  for u in "${units[@]}"; do code_block "$(cd_prefix "$(go_unit_path "$root" "${GO_DIR[$u]}")")" "go vet ./..."; done
+
+  printf '### Lint\n\n'
+  for u in "${units[@]}"; do
+    udir=$(go_unit_path "$root" "${GO_DIR[$u]}")
+    cdp=$(cd_prefix "$udir")
+    cfg=$(go_lint_config "$udir" "$root")
+    if [[ -n "$cfg" ]]; then
+      if go_tool_lint "$udir/go.mod" || go_tool_lint "$(in_dir "$root" go.mod)"; then lint="go tool golangci-lint"; else lint="golangci-lint"; fi
+      code_block "$cdp" "$lint run"
+    else
+      printf 'No golangci-lint configuration (`.golangci.yml`) for `%s`, so only `go vet` gates it. Add the Lint Baseline of the Go stack profile (`stack/references/go/init.md`), then put `golangci-lint run` here.\n\n' "${GO_NAME[$u]}"
+    fi
+  done
+
+  printf '### Format\n\n'
+  for u in "${units[@]}"; do
+    udir=$(go_unit_path "$root" "${GO_DIR[$u]}")
+    cdp=$(cd_prefix "$udir")
+    cfg=$(go_lint_config "$udir" "$root")
+    if [[ -n "$cfg" ]] && grep -Eq '^(formatters:|\[formatters)|"formatters"[[:space:]]*:' "$cfg"; then
+      if go_tool_lint "$udir/go.mod" || go_tool_lint "$(in_dir "$root" go.mod)"; then lint="go tool golangci-lint"; else lint="golangci-lint"; fi
+      code_block "$cdp" "$lint fmt --diff"
+    else
+      code_block "$cdp" 'test -z "$(gofmt -l .)"'
+    fi
+  done
+
+  printf '### Test\n\n'
+  for u in "${units[@]}"; do code_block "$(cd_prefix "$(go_unit_path "$root" "${GO_DIR[$u]}")")" "go test -race ./..."; done
+
+  printf '### Run\n\n'
+  for u in "${units[@]}"; do
+    udir=$(go_unit_path "$root" "${GO_DIR[$u]}")
+    cdp=$(cd_prefix "$udir")
+    count=0
+    for d in "$udir"/cmd/*/; do
+      d=${d%/}
+      if [[ -d "$d" ]] && go_has_main "$d"; then
+        n=$(basename "$d")
+        count=$((count + 1))
+        code_block "$cdp" "go run ./cmd/${n} --help   # replace --help with the flow under verification"
+      fi
+    done
+    if [[ $count -eq 0 ]]; then
+      if go_has_main "$udir"; then
+        code_block "$cdp" "go run . --help   # replace --help with the flow under verification"
+      else
+        printf 'No `main` package in `%s` (library). Verify through the test suite and `Example` functions, or add the run command for your integration entry point here.\n\n' "${GO_NAME[$u]}"
+      fi
+    fi
+  done
+}
+
 # --- Verify skill: Luau/Lua section ---
 
 luau_mode() {
@@ -891,6 +1053,7 @@ PROJECT_NAME=""
 if [[ -f Cargo.toml ]]; then PROJECT_NAME=$(cargo_pkg_name Cargo.toml); fi
 if [[ -z "$PROJECT_NAME" && -f package.json ]]; then PROJECT_NAME=$(json_name package.json); fi
 if [[ -z "$PROJECT_NAME" && -f pyproject.toml ]]; then PROJECT_NAME=$(py_project_name pyproject.toml); fi
+if [[ -z "$PROJECT_NAME" && -f go.mod ]]; then PROJECT_NAME=$(go_module_name go.mod); fi
 if [[ -z "$PROJECT_NAME" && ${#LU_NAME[@]} -gt 0 && "${LU_ROOT[0]}" == "." ]]; then PROJECT_NAME=${LU_NAME[0]}; fi
 PROJECT_NAME="${PROJECT_NAME:-$(basename "$PWD")}"
 
@@ -913,12 +1076,13 @@ The handle is direct invocation of the built entry points (binaries, CLIs, serve
 
 ## Before a commit
 
-Claude Code runs this skill before committing. For that check, run the Build, Lint, Type check, Check, and Test steps of each section below; skip Install and Run, and never start a long-running server. Skip the check entirely when the project's full check suite already passed on the exact diff being committed.
+Claude Code runs this skill before committing. For that check, run the Build, Vet, Lint, Format, Type check, Check, and Test steps of each section below; skip Install and Run, and never start a long-running server. Skip the check entirely when the project's full check suite already passed on the exact diff being committed.
 
 HEADER
 for r in ${RUST_ROOTS[@]+"${RUST_ROOTS[@]}"}; do verify_rust "$r"; done
 for r in ${TS_ROOTS[@]+"${TS_ROOTS[@]}"}; do verify_ts "$r"; done
 for r in ${PY_ROOTS[@]+"${PY_ROOTS[@]}"}; do verify_python "$r"; done
+for r in ${GO_ROOTS[@]+"${GO_ROOTS[@]}"}; do verify_go "$r"; done
 for r in ${LUAU_ROOTS[@]+"${LUAU_ROOTS[@]}"}; do verify_luau "$r"; done
 cat <<'FOOTER'
 ## Evidence
@@ -936,7 +1100,7 @@ echo "CREATED: .claude/skills/verify/SKILL.md"
 fi
 
 echo ""
-echo "Scaffold complete. Stacks: ${STACKS}. $(( ${#RS_NAME[@]} + ${#TS_NAME[@]} + ${#PY_NAME[@]} + ${#LU_NAME[@]} )) unit(s) detected."
+echo "Scaffold complete. Stacks: ${STACKS}. $(( ${#RS_NAME[@]} + ${#TS_NAME[@]} + ${#PY_NAME[@]} + ${#GO_NAME[@]} + ${#LU_NAME[@]} )) unit(s) detected."
 echo ""
 echo "Structure created:"
 echo "  .local/handoff/          — agent communication (agent-handoff)"

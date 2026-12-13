@@ -13,6 +13,7 @@ Customize the sections below for this project.
 <!-- pnpm run build && node dist/cli.js --config .local/config/testing.json -->
 <!-- pnpm run dev -- --port 5173 -->
 <!-- uv run --no-sync uvicorn app.main:app --port 8000 -->
+<!-- go build -o .local/testing/bin/server ./cmd/server && .local/testing/bin/server -addr :8080 -->
 
 ```bash
 # Rust
@@ -27,6 +28,11 @@ pnpm run build && node dist/<entry>.js <args>
 ```bash
 # Python (use the project's package manager; --no-sync keeps the lockfile untouched)
 uv run --no-sync <script-name> <args>
+```
+
+```bash
+# Go (build the binary the way production does)
+go build -o .local/testing/bin/<name> ./cmd/<name> && .local/testing/bin/<name> <args>
 ```
 
 ```bash
@@ -54,6 +60,11 @@ PYTHONWARNINGS=default uv run --no-sync python -X dev -m <package> <args> 2>.loc
 ```
 
 ```bash
+# Go (use the project's slog level flag or env var as well; GODEBUG=gctrace=1 for memory behaviour)
+GOTRACEBACK=all .local/testing/bin/<name> <args> 2>.local/testing/debug/session.log
+```
+
+```bash
 # Luau (fetch the task logs after the probe finishes; Lune writes to stdout/stderr)
 lune run <script> <args> > .local/testing/debug/session.log 2>&1
 ```
@@ -61,7 +72,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 ## Project Subsystems
 
 <!-- List key subsystems to track in coverage-status.md. -->
-<!-- Units are auto-detected (Rust workspace crates, TypeScript workspace packages, Python distributions and uv workspace members, Luau/Lua packages and Rojo projects), but add -->
+<!-- Units are auto-detected (Rust workspace crates, TypeScript workspace packages, Python distributions and uv workspace members, Go modules, Luau/Lua packages and Rojo projects), but add -->
 <!-- logical subsystems that don't map 1:1 to crates or packages. -->
 <!-- Example: -->
 <!-- - agent-loop — core decision loop -->
@@ -76,6 +87,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 <!-- - TUI: cargo run --features full -- --tui -->
 <!-- - Web UI: pnpm run dev, driven with Playwright -->
 <!-- - HTTP API: uv run --no-sync uvicorn app.main:app, driven with curl -->
+<!-- - gRPC API: .local/testing/bin/server, driven with grpcurl -->
 <!-- - Telegram: send prompts via bot -->
 <!-- - Web API: POST /api/v1/chat -->
 
@@ -105,6 +117,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 <!-- - ProjectX — Rust — tool execution model, context management -->
 <!-- - ProjectY — TypeScript — plugin system, UX patterns -->
 <!-- - ProjectZ — Python — data model, API ergonomics -->
+<!-- - ProjectW — Go — concurrency model, CLI design -->
 
 ## Security Scope
 
