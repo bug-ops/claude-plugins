@@ -9,13 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `SubagentStop` handoff gate (`hooks/handoff-gate.sh`): an agent spawned by an orchestrator that stops without writing any handoff is sent back once; `DEV_AGENTS_HANDOFF_GATE=0` disables it.
+- `SubagentStop` handoff gate (`hooks/handoff-gate.sh`): an agent spawned by an orchestrator that stops without writing any handoff is sent back once; `DEV_AGENTS_HANDOFF_GATE=0` disables it. (#103)
 
 ### Changed
 
-- **Breaking (handoff format):** `next_agent`, `next_task`, and the `## Acceptance Criteria` section leave the handoff; `parent` chains the files, and agents read older handoffs through it.
-- Orchestrators pass each agent only its direct parent handoff paths under `Parents:` instead of all accumulated frontmatter, and agents report a three-line Handoff block.
-- Each `team-develop`, `team-debug`, and `continuous-improvement` run keeps its handoffs in its own `.local/handoff/{run-id}/` directory.
+- **Breaking (handoff format):** `next_agent`, `next_task`, and the `## Acceptance Criteria` section leave the handoff; `parent` chains the files, and agents read older handoffs through it. (#103)
+- Orchestrators pass each agent only its direct parent handoff paths under `Parents:` instead of all accumulated frontmatter, and agents report a three-line Handoff block. (#103)
+- Each `team-develop`, `team-debug`, and `continuous-improvement` run keeps its handoffs in its own `.local/handoff/{run-id}/` directory. (#103)
 
 ## [3.4.0] - 2026-12-08
 
