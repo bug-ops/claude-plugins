@@ -8,7 +8,7 @@ Summary: verdict + gap counts + top finding. Example: `"Significant: 2 gaps (Ema
 
 **Gaps** (if any): grouped by severity — Critical (C1..), Significant (S1..), Minor (M1..). One entry per gap: id — dimension — gap — evidence — recommendation. A Critical or Significant correctness gap about existing code carries executable evidence: a failing test or reproducer under a scratch path, or a command with its observed output; without it the gap becomes a Question for Authors. Design-level gaps (scope, architecture fit, plan conformance, any gap in a plan with no code yet) keep `file:line` or logical-chain evidence.
 
-Dimensions: `assumption_audit` `counterexample_hunt` `scalability_stress` `failure_mode_analysis` `alternative_hypotheses` `completeness_check` `dependency_risk` `second_order_effects` `scope_conformance`
+Dimensions: `assumption_audit` `counterexample_hunt` `scalability_stress` `failure_mode_analysis` `alternative_hypotheses` `completeness_check` `dependency_risk` `second_order_effects` `scope_conformance` `spec_strength` (formal statements only)
 
 **Scope Ledger** (required when the subject is a plan, spec, or implementation):
 - Baseline: the requirement sources used (request, issue numbers, spec path, plan handoff, approved deviations)

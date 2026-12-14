@@ -82,6 +82,10 @@ When your prompt says you are a teammate, its lines `Teammates:`, `Peers:`, `Tas
 - **Task**: with a `Task:` line, load the tools (`ToolSearch("select:TaskUpdate,TaskList")`), set that task `in_progress` on start and `completed` after you report.
 - **Shutdown**: answer a `shutdown_request` with `SendMessage(to: "team-lead", message: {type: "shutdown_response", request_id: "<echo the request_id>", approve: true})`.
 
+## Formal Events
+
+In a repository with `formal/trace.yaml`, the `lean-verify` workflow adds immutable YAML events (formal model, statements, approvals, gate results) next to handoffs; their schema is [references/formal-events.md](references/formal-events.md). Read it only when your prompt or task names a formal step.
+
 ## Compactness Rules
 
 Every handoff body is re-read by downstream agents — each extra line costs tokens on every read:

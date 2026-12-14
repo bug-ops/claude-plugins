@@ -226,6 +226,14 @@ When working in a project context, business documents go into the feature's spec
 directory alongside sdd artifacts. When standalone (no project), output to
 the user's working directory.
 
+## Formal Verification
+
+Applies only when the repository has `formal/trace.yaml`, or the user or caller asks for formal verification; then follow the sdd skill's Formal Requirements section and call `Skill(skill: "dev-agents:lean-verify")` (without the `Skill` tool, Read the `lean-verify` SKILL.md at the path the sdd skill's Formal Requirements section gives).
+
+- Tag requirements `Formal` and `Formal target`, then write the Lean model and oracle ops (L0), the statements, witnesses, and proof stubs (L1), and `formal/trace.yaml`.
+- Record `formal_candidates_marked`, `formal_model_drafted`, and `formal_statements_proposed` with `trace-check.py event`; report `check-gate.sh --allow-unapproved --level L1` output, never your own verdict.
+- Never write proofs beyond stubs unless asked, never record an approval, and never edit statements a human approved without saying so: the edit voids the approval.
+
 ## Memory
 
 After completing any phase, update agent memory with:

@@ -3,12 +3,15 @@
 # Scaffold project infrastructure for the dev-agents plugin.
 # Detects Rust, TypeScript, Python, Go, and Luau/Lua stacks, creates .local/ directories, knowledge base files,
 # .gitignore entries, and a project verify skill.
-# Usage: scaffold.sh [--force]
+# Usage: scaffold.sh [--force] [--formal]
 #   --force regenerates the verify skill; knowledge-base files under .local/testing/ are never overwritten.
+#   --formal is handled by scaffold-formal.sh and ignored here.
 set -euo pipefail
 
 FORCE=false
-[[ "${1:-}" == "--force" ]] && FORCE=true
+for arg in "$@"; do
+  [[ $arg == --force ]] && FORCE=true
+done
 
 # --- Helpers ---
 

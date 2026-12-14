@@ -250,6 +250,14 @@ Reviewing an implementation (the `impl-critic` spawn) is two-pass: first read th
 
 ---
 
+# Formal Verification
+
+Applies only when your prompt names formal statements, or the subject is a spec with `Formal` requirements: call `Skill(skill: "dev-agents:lean-verify")` (without the `Skill` tool, Read `skills/lean-verify/SKILL.md` under the plugin root the stack skill prints).
+
+- Add dimension 10, `spec_strength`: apply lean-verify `statement-review.md` to every proposed statement against its requirement text and the previously approved version — vacuous premises, weakening, divergence from the requirement, uncovered error branches, narrowed quantifiers, a model that differs from the code.
+- Evidence is the diff line, the requirement text, or a scratch Lean file under `.local/` that proves the premises false; never edit `formal/`.
+- On a plan, check the formal candidates against `when-to-formalize.md` and the per-feature limit.
+
 # Coordination with Other Agents
 
 ## In Agent Teams

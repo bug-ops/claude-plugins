@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0] - 2026-12-14
+
+### Added
+
+- `lean-verify` skill (experimental): opt-in Lean 4 verification of spec requirements with an executable model as a differential-testing oracle (L0), human-approved statements (L1), proofs (L2), and a mechanical gate (`check-gate.sh`, `trace-check.py`) with negative tests, `formal/` templates, a Rust proptest harness, and CI workflow templates.
+- Formal verification events in the handoff protocol: model, statements, approval, divergence, and gate events bound to the statements digest.
+- `init-project --formal` scaffolds the `formal/` Lean package, vendors the gate scripts, and adds the `formal-build` and `formal-diff` CI jobs.
+
+### Changed
+
+- `sdd` tags requirements `Formal` and `Formal target`, checks formalizability, and plans formalize tasks; `team-develop` adds formalize, statement-approval, and proof-gate steps to its chains when the spec or the change is formal; no change without `formal/trace.yaml` or `Formal` tags.
+- sdd-orchestrator, architect, critic (dimension `spec_strength`), testing-engineer, code-reviewer, and cicd-devops gain formal verification duties, loaded only on a formal trigger.
+
 ## [3.7.0] - 2026-12-14
 
 ### Added

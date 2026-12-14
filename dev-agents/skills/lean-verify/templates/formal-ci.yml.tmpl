@@ -1,0 +1,44 @@
+name: formal
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  formal-build:
+    name: formal-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: formal
+          auto-config: false
+          build: true
+          use-github-cache: true
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install fast-yaml
+        run: pip install fastyaml-rs==0.8.0
+
+      - name: Proof gate
+        run: bash formal/scripts/check-gate.sh --formal-dir formal --emit-dir "$RUNNER_TEMP/formal-events"
+
+      - name: Upload gate event
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: formal-events
+          path: ${{ runner.temp }}/formal-events
+          if-no-files-found: ignore

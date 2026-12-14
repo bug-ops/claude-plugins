@@ -1,0 +1,27 @@
+
+  formal-diff:
+    name: formal-diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: formal
+          auto-config: false
+          build: true
+          use-github-cache: true
+
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # v1
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      - name: Rust against the Lean oracle
+        if: hashFiles('tests/oracle_diff.rs') != ''
+        env:
+          FORMAL_ORACLE: ${{ github.workspace }}/formal/.lake/build/bin/oracle
+          PROPTEST_CASES: "2048"
+        run: cargo test --test oracle_diff -- --ignored

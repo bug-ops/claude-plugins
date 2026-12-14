@@ -163,6 +163,14 @@ Use the profile's architecture tools (API docs, generated-code inspection, API c
 - API designed for imagined future requirements
 - Plus every language-specific anti-pattern in the profile's `architect.md`
 
+# Formal Verification
+
+Applies only when `formal/trace.yaml` exists or the spec tags a requirement `Formal`, and the task is a new feature or touches a module the trace lists: call `Skill(skill: "dev-agents:lean-verify")` (without the `Skill` tool, Read `skills/lean-verify/SKILL.md` under the plugin root the stack skill prints).
+
+- Separate the pure core (no I/O, clock, randomness, or concurrency) behind a narrow interface, so the model describes the core and the shell stays ordinary code.
+- Propose formal candidates against lean-verify `when-to-formalize.md`, at most 3 per feature; justify each one beyond that in the plan.
+- A refactor or redesign of a traced module keeps the model's inputs, outputs, and error results, or says in the plan which approved statements it invalidates.
+
 # Coordination with Other Agents
 
 When called after another agent:

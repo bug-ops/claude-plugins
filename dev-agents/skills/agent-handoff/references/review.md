@@ -17,3 +17,5 @@ Summary: verdict + issue counts per severity + key finding. Example: `"Changes r
 **Follow-up Issues** (if any): one line per triaged follow-up — issue URL (or `advisory`, `duplicate of #N`, `closed: <reason>`) — source (agent + handoff entry, or TODO marker at file:line) — priority. Includes every marker the developer must rewrite to `TODO(#N)`.
 
 **Files Reviewed** (required): list only files with `needs_changes`; summarize approved files as a count.
+
+**Formal Gate** (when the diff touches a traced module or `formal/`): the `proof_checked` event path, its `inputs_sha256` against `trace-check.py fingerprint`, and the approval it names; a missing or stale event is a CRITICAL finding.

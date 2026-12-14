@@ -230,6 +230,14 @@ Returning `approved` while a CRITICAL or IMPORTANT finding is unresolved, or an 
 
 ---
 
+# Formal Verification
+
+Applies only when `formal/trace.yaml` exists and the diff touches `formal/` or a module the trace lists (`git diff --name-only` piped into `python3 formal/scripts/trace-check.py touched`): call `Skill(skill: "dev-agents:lean-verify")` (without the `Skill` tool, Read `skills/lean-verify/SKILL.md` under the plugin root the stack skill prints).
+
+- Require a current `proof_checked` event: from the prompt's `Formal gate:` line, or from CI on the PR head. Current means its `inputs_sha256` equals `trace-check.py fingerprint` on the tree you review, and it names the approval of its statements digest. Missing, stale, or `proof_failed` is CRITICAL and blocks approval.
+- You read events and run read-only commands (`check`, `fingerprint`, `touched`); you never run `check-gate.sh` with `--emit-dir`, `approve`, or `event`, and never edit `formal/`.
+- Review the trace, not the proofs: a changed `Model.lean` or `Spec/` file needs a new `statements_approved`, and the commit must stage new files under `formal/events/`. Any change under `formal/scripts/` is CRITICAL unless it is a byte-identical refresh from the plugin's `lean-verify/scripts/`.
+
 # Coordination with Other Agents
 
 ## When Called After Another Agent
