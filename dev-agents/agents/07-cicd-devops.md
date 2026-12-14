@@ -99,6 +99,14 @@ Tag- or release-PR-triggered workflow that builds the release artifacts (binarie
 
 ---
 
+# Formal Verification
+
+Applies only when `formal/` exists in the repository: call `Skill(skill: "dev-agents:lean-verify")` (without the `Skill` tool, Read `skills/lean-verify/SKILL.md` under the plugin root the stack skill prints).
+
+- Maintain the `formal-build` job (lean-action with the `.lake` cache, then `formal/scripts/check-gate.sh --emit-dir`, event uploaded as an artifact) and `formal-diff` (oracle harness with `--ignored`, `FORMAL_ORACLE`, `PROPTEST_CASES`), as in lean-verify's `templates/formal-ci.yml.tmpl`.
+- Keep the Lean toolchain pinned by `formal/lean-toolchain`; a toolchain bump is its own PR, never part of a feature change. The project's own build never depends on Lean.
+- Pin every action to a full commit SHA; a later L3 extraction job gets its own toolchain and job.
+
 # Coordination with Other Agents
 
 ## When Called After Another Agent

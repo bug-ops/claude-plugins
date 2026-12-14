@@ -90,6 +90,18 @@ A delta has `## ADDED`, `## MODIFIED` (old and new text), and `## REMOVED` secti
 
 ---
 
+## Formal Requirements (opt-in)
+
+Applies only when the repository has `formal/trace.yaml` or the user or caller asks for formal verification; otherwise skip this section and never write the fields below. Knowledge about Lean lives in the `lean-verify` skill (`${CLAUDE_PLUGIN_ROOT}/skills/lean-verify/SKILL.md`): load it before the first formal step.
+
+- **Tag** (Phase 1): a requirement that meets every criterion of `lean-verify` [when-to-formalize](../lean-verify/references/when-to-formalize.md) gets `**Formal**: invariant | policy | algorithm` and `**Formal target**: L0 | L1 | L2` under its Priority (default target `L1`). No line means `none`. At most 3 per feature unless the plan justifies more.
+- **Formalizability** (Phase: review): every formal requirement states a property checkable on a model — inputs, outputs or states, and the relation between them, including the error branch. "Works correctly" fails the check.
+- **Tasks** (Phase 3): one `Formalize FR-NNN (L<target>)` task per formal requirement, before the implementation tasks of the same requirement, with Files under `formal/` and acceptance criteria from `lean-verify` levels.md.
+- **Trace**: the requirement id in `formal/trace.yaml` is the spec's id, unchanged; a change that renames or removes a formal requirement updates the trace in the same delta.
+- **Knowledge base**: each formal requirement gets a note `FR-NNN-formal.md` with properties `requirement`, `kind`, `target`, `level` (the last gate result, `none` before it), `statements`, `files`, and a wikilink to the requirement.
+
+---
+
 ## Phase: init
 
 Bootstrap SDD in the current project.
@@ -228,6 +240,11 @@ Validate specification quality.
    - [ ] Self-contained — agent with no context could execute
    - [ ] Tasks ordered by dependency
    - [ ] Each task fits one agent session
+
+   **Formalizability** (only when a requirement has `Formal`):
+   - [ ] Each formal requirement names a property checkable on a model, error branch included
+   - [ ] At most 3 formal requirements, or the plan justifies more
+   - [ ] Each has a `Formalize` task and a matching `formal/trace.yaml` entry once formalized
 
    **Obsidian format:**
    - [ ] Passes `obsidian-zettelkasten` quality checklist
@@ -465,6 +482,9 @@ Use EARS notation. One heading per requirement, so `[[spec#FR-NNN]]` links resol
 WHEN [condition] THE SYSTEM SHALL [behavior]
 
 **Priority**: must
+[Only for formal requirements (Formal Requirements section); omit both lines otherwise]
+**Formal**: invariant | policy | algorithm
+**Formal target**: L0 | L1 | L2
 
 ### FR-002
 

@@ -1,0 +1,119 @@
+//! Differential test: the Rust implementation against the Lean reference model.
+//!
+//! The Lean oracle (`formal/.lake/build/bin/oracle`, built by `lake build` in `formal/`) reads
+//! one JSON request per line and answers `{"ok": <output>}` or `{"error": "<message>"}`. The
+//! tests are ignored by default, so `cargo test` needs no Lean toolchain; the `formal-diff` CI job
+//! runs them with `--ignored`, `FORMAL_ORACLE`, and `PROPTEST_CASES`.
+
+use std::cell::RefCell;
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use proptest::prelude::*;
+use proptest::test_runner::{Config, TestRunner};
+use serde_json::{Value, json};
+
+/// Inputs on which Rust and the model once disagreed: `(op, JSON input)`, kept forever.
+const REGRESSIONS: &[(&str, &str)] = &[];
+
+/// A running oracle process, killed when dropped.
+struct Oracle {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl Oracle {
+    fn spawn() -> Self {
+        let path = std::env::var_os("FORMAL_ORACLE").map_or_else(
+            || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/oracle"),
+            PathBuf::from,
+        );
+        let mut child = Command::new(&path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|err| {
+                panic!(
+                    "cannot start the Lean oracle at {}: {err}; run `lake build` in formal/",
+                    path.display()
+                )
+            });
+        let stdin = child.stdin.take().expect("oracle stdin is piped");
+        let stdout = BufReader::new(child.stdout.take().expect("oracle stdout is piped"));
+        Self {
+            child,
+            stdin,
+            stdout,
+        }
+    }
+
+    /// Runs `op` on the model; an oracle error fails the test.
+    fn call(&mut self, op: &str, input: &Value) -> Value {
+        let request = json!({ "op": op, "input": input });
+        writeln!(self.stdin, "{request}").expect("write to the oracle");
+        self.stdin.flush().expect("flush the oracle's stdin");
+        let mut line = String::new();
+        self.stdout
+            .read_line(&mut line)
+            .expect("read from the oracle");
+        let mut reply: Value = serde_json::from_str(&line).expect("the oracle replies with JSON");
+        match reply.get_mut("ok") {
+            Some(output) => output.take(),
+            None => panic!("oracle rejected {request}: {reply}"),
+        }
+    }
+}
+
+impl Drop for Oracle {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Runs `op` on the Rust implementation, with the oracle's JSON input and output shapes.
+fn rust(op: &str, input: &Value) -> Value {
+    match op {
+        "{{op}}" => {
+            let args: {{InputType}} = serde_json::from_value(input.clone()).expect("input has the op's shape");
+            json!({{crate}}::{{function}}(args))
+        }
+        _ => panic!("no Rust counterpart for op {op}"),
+    }
+}
+
+/// Fails with the shrunk counterexample when Rust and the model disagree on a generated input.
+fn agree(op: &str, inputs: impl Strategy<Value = Value>) {
+    let oracle = RefCell::new(Oracle::spawn());
+    let mut runner = TestRunner::new(Config::default());
+    let result = runner.run(&inputs, |input| {
+        let expected = oracle.borrow_mut().call(op, &input);
+        prop_assert_eq!(rust(op, &input), expected, "op {} on input {}", op, input);
+        Ok(())
+    });
+    if let Err(failure) = result {
+        panic!("{op}: Rust and the Lean model disagree: {failure}");
+    }
+}
+
+#[test]
+#[ignore = "needs the Lean oracle; the formal-diff CI job runs it with --ignored"]
+fn {{op}}_agrees_with_the_model() {
+    agree("{{op}}", {{strategy}}.prop_map(|args| json!(args)));
+}
+
+#[test]
+#[ignore = "needs the Lean oracle; the formal-diff CI job runs it with --ignored"]
+fn regressions_agree_with_the_model() {
+    let mut oracle = Oracle::spawn();
+    for (op, input) in REGRESSIONS {
+        let input: Value = serde_json::from_str(input).expect("regression input is JSON");
+        assert_eq!(
+            rust(op, &input),
+            oracle.call(op, &input),
+            "op {op} on input {input}"
+        );
+    }
+}

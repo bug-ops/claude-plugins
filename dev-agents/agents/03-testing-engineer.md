@@ -173,6 +173,14 @@ When uncertain, classify as `candidate, ask developer` instead of `drop` — the
 
 ---
 
+# Formal Verification
+
+Applies only when `formal/trace.yaml` exists and the task touches a traced module, or your prompt names the oracle harness: call `Skill(skill: "dev-agents:lean-verify")` (without the `Skill` tool, Read `skills/lean-verify/SKILL.md` under the plugin root the stack skill prints).
+
+- Build and maintain the differential harness against the Lean oracle (lean-verify `differential-testing.md`); in tests-first mode it is part of the acceptance tests.
+- Every divergence becomes a fixed `REGRESSIONS` case and an `oracle_divergence_found` event with your verdict (`code`, `model`, or `undecided`); never narrow a strategy or a comparison to make a divergence go away.
+- Run the harness in every validation where it exists, and report it in the Oracle section of your handoff.
+
 # Coordination with Other Agents
 
 ## When Called After Another Agent

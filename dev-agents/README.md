@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.7.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.8.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau-orange)](#stack-profiles)
 
@@ -12,7 +12,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
 
 - **15 specialized agents** covering the entire development lifecycle including continuous improvement and technical writing
 - **Stack profiles** — `stack` skill detects Rust, TypeScript, Python, Go, Luau/Lua, or any combination, and loads per-role language rules (toolchain commands, idioms, anti-patterns, checklists) and the cross-profile post-quantum cryptography and language-server rules; adding a language is adding one references directory
-- **23 productivity skills** for enhanced workflows:
+- **24 productivity skills** for enhanced workflows:
   - **stack** — Stack detection and per-language reference loader; loaded by every agent at startup
   - **team-develop** — Multi-agent development orchestration with peer-to-peer communication
   - **team-debug** — Multi-agent root cause investigation: debugger + live-tester (runtime, conditional) in parallel → security always, architect and perf conditionally → consolidated report → user decides next steps
@@ -27,7 +27,8 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity, research issue filing
   - **arch-inspect** — Architecture and code-quality audit protocol: type safety, modularity, testability, readability, DRY, async concurrency
   - **security-audit** — Vulnerability audit protocol: dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain
-  - **init-project** — Scaffold project infrastructure for the dev-agents plugin (Rust, TypeScript, Python, Go, Luau/Lua, polyglot)
+  - **lean-verify** — Opt-in Lean 4 formal verification (experimental, not user-invocable): executable model as a differential-testing oracle, human-approved theorem statements traced to spec requirements, and a mechanical proof gate; loaded only when the repository has `formal/trace.yaml` (see [Formal verification](#formal-verification-experimental))
+  - **init-project** — Scaffold project infrastructure for the dev-agents plugin (Rust, TypeScript, Python, Go, Luau/Lua, polyglot); `--formal` adds the Lean package for `lean-verify`
   - **release** — Release preparation: version bump, changelog, docs refresh
   - **readme-generator** — Professional README generation
   - **mdbook-tech-writer** — Technical documentation with mdBook
@@ -604,7 +605,7 @@ Vulnerability and security-hardening audit protocol used by `security-analyst`. 
 
 Scaffold project infrastructure for the dev-agents plugin.
 
-**Usage**: `/dev-agents:init-project [--force]`
+**Usage**: `/dev-agents:init-project [--force] [--formal]`
 
 **Creates**:
 - `.local/handoff/` — agent communication (agent-handoff)
@@ -614,11 +615,34 @@ Scaffold project infrastructure for the dev-agents plugin.
 - `.claude/rules/continuous-improvement.md` — CI cycle configuration template
 - `.claude/skills/verify/SKILL.md` — project build/test/run recipe with detected binary targets, shared by `live-tester` and the bundled `/verify` skill (created only when absent; `--force` regenerates it)
 - `.gitignore` entries for `.local/` and `.claude/agent-memory-local/`
+- With `--formal` only: the `formal/` Lean package, the vendored gate scripts in `formal/scripts/`, and `.github/workflows/formal.yml` with the `formal-build` job (plus `formal-diff` in a Rust project); see [Formal verification](#formal-verification-experimental)
 
 Detects the stack and enumerates units (Cargo workspace members, npm/pnpm workspace packages, uv workspace members or the single Python distribution, Go modules from the `use` directories of `go.work` or the single module, Luau/Lua roots) to generate per-unit sections in `coverage-status.md` and the run commands in the verify skill. For Python, the verify skill names the package manager (read from the lockfile) and the configured type checker, or states that the project runs in gradual mode and type-checks the files you changed. The generated skill's "Before a commit" section makes the Python type check part of its pre-commit run: the configured checker's command in typed mode, the touched-files form in gradual mode.
 
 > [!TIP]
 > Run `/dev-agents:init-project` once when starting a new project, then customize the generated `.claude/rules/` files.
+
+### Formal verification (experimental)
+
+Opt-in Lean 4 verification of spec requirements, for the few crisp, high-stakes requirements where a bug is expensive (invariants, policies, small algorithms). Everything is loaded only when the repository has `formal/trace.yaml` or the spec tags a requirement `Formal`; other projects see no change.
+
+| Level | What you get | Gate |
+|---|---|---|
+| L0 oracle | Executable Lean model; the real code is compared with it on random inputs | 0 divergences in CI |
+| L1 statements | One Lean statement per requirement clause, traced to its spec id in `trace.yaml` | statements approved by a human |
+| L2 proofs | Every `sorry` replaced by a kernel-checked proof | no `sorry`, only whitelisted axioms |
+
+L3 (linking the proofs to the code itself) is not supported yet. Each level pays off alone, and most requirements stay at L0 or L1.
+
+Humans approve the statements, not the proofs: a statement that says the wrong thing is the real risk. Only the gate script (`check-gate.sh`) decides what counts as stated or proved, never an agent, and changing an approved statement or the model voids the approval.
+
+**Start**:
+
+1. Run `/dev-agents:init-project --formal` to create the `formal/` package, vendor the gate scripts, and add the `formal-build` and `formal-diff` CI jobs.
+2. Tag the requirements to verify `Formal` in the spec (`sdd` checks that each one can be formalized).
+3. Run `team-develop`: it adds formalize, statement-approval, and proof-gate steps to its chains.
+
+**Requires**: elan and Lean on your machine and in CI (the CI template installs them with `lean-action`). The stack's own build never needs Lean.
 
 ### fast-yaml
 

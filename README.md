@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-3.7.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-3.8.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, **Go**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -21,7 +21,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
 
 **Key features**:
 - 15 specialized agents (opus/sonnet) that apply per-language rules from the `stack` skill
-- 23 productivity skills:
+- 24 productivity skills:
   - **stack** — Stack detection and per-language reference loader (Rust, TypeScript, Python, Go, Luau/Lua); loaded by every agent at startup
   - **team-develop** — Multi-agent development orchestration with peer-to-peer communication; Step 0 classifies tasks into one of ten chains (`new-feature`, `spec-driven`, `task-loop`, `bug-fix`, `refactoring`, `security`, `docs`, `dependency`, `performance`, `ci-cd`) and runs only the agents that chain needs
   - **team-debug** — Multi-agent root cause investigation: debugger + live-tester (runtime, conditional) in parallel → security always, architect and perf conditionally → consolidated report → user decides next steps
@@ -36,7 +36,8 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity
   - **arch-inspect** — Architecture and code-quality audit protocol (type safety, modularity, testability, readability, DRY, async)
   - **security-audit** — Vulnerability audit protocol (dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain)
-  - **init-project** — Scaffold project infrastructure for the plugin (Rust, TypeScript, Python, Go, Luau/Lua, polyglot)
+  - **lean-verify** — Opt-in Lean 4 formal verification (experimental): executable model as a differential-testing oracle, human-approved theorem statements traced to spec requirements, and a mechanical proof gate; loaded only when the repository has `formal/trace.yaml`
+  - **init-project** — Scaffold project infrastructure for the plugin (Rust, TypeScript, Python, Go, Luau/Lua, polyglot); `--formal` adds the Lean package for `lean-verify`
   - **release** — Release preparation: version bump, changelog, docs refresh
   - **readme-generator** — Professional README generation
   - **mdbook-tech-writer** — Technical documentation with mdBook
@@ -176,7 +177,7 @@ claude-plugins/
 │   ├── .devcontainer/
 │   ├── hooks/                 # PreToolUse guard and SubagentStop handoff gate (guard.sh, handoff-gate.sh, hooks.json)
 │   ├── agents/                # 15 specialist agents
-│   └── skills/                # 23 skills; stack/references/{rust,typescript,python,go,luau}/ hold the language rules
+│   └── skills/                # 24 skills; stack/references/{rust,typescript,python,go,luau}/ hold the language rules
 └── [future-plugins]/           # Additional plugins
 ```
 

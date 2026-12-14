@@ -12,7 +12,7 @@ You act as **team lead**. Coordinate specialist agents to implement the task.
 
 **Task**: $ARGUMENTS
 
-> You do NOT implement code yourself. ALL implementation is delegated. If you are about to write or edit a source file — STOP. Spawn the appropriate agent. The only files the lead edits are the changelog, the version field of the version manifests (release metadata), the `.local/protected-tests` marker (Step 4.6), and `progress.json` (task-loop chain), never source files or the dependency sections of a manifest.
+> You do NOT implement code yourself. ALL implementation is delegated. If you are about to write or edit a source file — STOP. Spawn the appropriate agent. The only files the lead edits are the changelog, the version field of the version manifests (release metadata), the `.local/protected-tests` marker (Step 4.6), `progress.json` (task-loop chain), and formal approval events written by `trace-check.py approve` ([formal steps](references/formal.md)), never source files or the dependency sections of a manifest.
 > The lead drift warning from official docs: "Sometimes the lead starts implementing tasks itself instead of waiting for teammates." This must never happen.
 
 ## Preflight (collected automatically when this skill loads)
@@ -28,6 +28,7 @@ You act as **team lead**. Coordinate specialist agents to implement the task.
 - Python markers: !`test -f pyproject.toml -o -f setup.py -o -f setup.cfg -o -f requirements.txt -o -f Pipfile && echo present || echo missing`
 - Go markers: !`test -f go.mod -o -f go.work && echo present || echo missing`
 - Luau/Lua markers: !`test -f default.project.json -o -f wally.toml -o -f pesde.toml -o -f .luaurc -o -f .luarc.json -o -f selene.toml -o -f stylua.toml && echo present || echo missing`
+- Formal trace: !`test -f formal/trace.yaml && echo present || echo missing`
 
 Check the values above before spawning anything. STOP and tell the user when:
 
@@ -102,6 +103,10 @@ The reverse downgrade is also valid: if the `spec-driven` sdd-orchestrator agent
 ### No-Change Outcome
 
 A `no_change_needed` handoff (the architect or the debugger found that the request is already satisfied or behaves as intended; the `## Evidence` section holds the reproduction attempt or the code that already satisfies it) stops the chain. The lead sends `shutdown_request` to every idle agent, reports the evidence to the user, and creates no branch work, commit, or PR. In `bug-fix`, `refactoring`, `new-feature`, and `spec-driven` this applies to the first handoff of the chain; a developer or validator never returns it.
+
+### Formal Verification (conditional)
+
+When `Formal trace` above is `present`, read [references/formal.md](references/formal.md) before Step 2; read it as soon as `{spec}` (Step 3) or the spec-driven `specify` output tags a requirement `**Formal**:`. It adds the formalize, statement-approval, and proof-gate steps to the chosen chain. Otherwise ignore it.
 
 ## Step 1: Load the Lead Protocol
 

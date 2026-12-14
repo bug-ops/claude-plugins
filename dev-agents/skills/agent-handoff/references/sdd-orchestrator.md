@@ -11,3 +11,5 @@ Summary: spec package produced + phases run + open markers. Example: `"Spec pack
 **Open Markers** (if any): each `[NEEDS CLARIFICATION: ...]` with the section that holds it.
 
 **Scope Note** (if any): the scope was too small or too large for the requested pipeline, with the reason (pair with `status: needs_discussion`).
+
+**Formal** (when the spec tags requirements `Formal`): one line per requirement — id — kind — target — statement and witness names; the events recorded (paths); the `check-gate.sh --allow-unapproved` result line.

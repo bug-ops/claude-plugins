@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Language-agnostic development agents for Rust, TypeScript, Python, Go, and Luau/Lua (Roblox): specialist agents with stack profiles, LSP integration, team orchestration, and peer-to-peer communication",
-    "version": "3.7.0"
+    "version": "3.8.0"
   },
   "plugins": [
     {

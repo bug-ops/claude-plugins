@@ -1,0 +1,21 @@
+import {{Pkg}}.Model
+
+/-!
+# {{Area}} statements
+
+One `Prop` per requirement clause, stated over the model, plus a witness for every premise.
+Proofs live in `{{Pkg}}.Proofs.{{Area}}`: this file is hashed and approved, proofs are not.
+-/
+
+namespace {{Pkg}}.Spec
+open {{Pkg}}.Model
+
+/-- {{REQ}}: {{requirement text, verbatim from the spec}} -/
+def {{statementName}} : Prop :=
+  {{∀ inputs, premises → conclusion}}
+
+/-- {{REQ}} is not vacuous: its premises hold for at least one input. -/
+theorem {{statementName}}_witness : {{∃ inputs, premises}} :=
+  {{⟨concrete input, by decide⟩}}
+
+end {{Pkg}}.Spec

@@ -1,0 +1,25 @@
+version: 1
+package: Stack
+requirements:
+  FR-001:
+    source: specs/stack/spec.md
+    kind: invariant
+    target: L2
+    modules: [src/stack.rs]
+    oracle_ops: [push, pop]
+    statements:
+      - prop: Stack.Spec.popAfterPush
+        theorem: Stack.Proofs.popAfterPush
+    unconditional: true
+  FR-002:
+    source: specs/stack/spec.md
+    kind: invariant
+    target: L2
+    modules: [src/stack.rs]
+    statements:
+      - prop: Stack.Spec.popNonEmpty
+        theorem: Stack.Proofs.popNonEmpty
+    witnesses: [Stack.Spec.popNonEmpty_witness]
+exceptions:
+  native_decide: []
+  implemented_by: []

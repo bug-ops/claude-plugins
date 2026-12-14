@@ -13,3 +13,5 @@ Summary: tests added + coverage change + result. Example: `"Added 17 tests (12 u
 **Acceptance Tests** (tests-first mode only): one line per test — path — the criterion or contract it checks — the reason it fails now. No test counts as done until it is confirmed to fail for that reason.
 
 **Gaps** (if any): uncovered paths worth attention.
+
+**Oracle** (when `formal/trace.yaml` exists): harness path, ops covered, cases run, divergences with their `oracle_divergence_found` event paths and verdicts.
