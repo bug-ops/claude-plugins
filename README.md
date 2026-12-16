@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-3.8.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-3.9.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, **Go**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -55,7 +55,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
 | architect | opus | Type-driven architecture, module and package boundaries, strategic decisions |
 | developer | sonnet | Idiomatic, type-safe feature implementation |
 | testing-engineer | sonnet | Test coverage, test infrastructure, benchmarks |
-| performance-engineer | sonnet | Profiling, optimization, build speed |
+| performance-engineer | sonnet | Profiling, optimization, build speed, read-only audits, machine-code analysis of hot paths |
 | security-maintenance | opus | Security scanning, vulnerability assessment, dependency management |
 | code-reviewer | sonnet | Quality assurance, standards compliance, code review |
 | cicd-devops | sonnet | GitHub Actions, cross-platform testing, workflows |

@@ -118,6 +118,18 @@ hyperfine --warmup 3 '.local/testing/bin/app <args>'                            
 - **Allocation cost**: Go 1.27 specializes small (<80 byte) allocations by size; the Green Tea GC (default since Go 1.26) lowers GC cost for heaps of many small objects. Neither removes the need to cut allocations on a hot path; measure on the toolchain you ship.
 - **cgo calls** cost far more than a Go call (Go 1.26 cut the baseline by about 30%); batch work across the boundary instead of calling C per element.
 
+## Machine-Code Analysis
+
+```bash
+go tool pprof -disasm 'orders\.Parse' orders.test .local/cpu.out      # samples per instruction of matching functions
+go tool objdump -S -s 'orders\.Parse' .local/testing/bin/app         # machine code with source, from the linked binary
+```
+
+- The gc compiler does not vectorize loops: scalar arithmetic over a large slice stays scalar. Use a standard-library or vetted assembly routine (`bytes`, `slices`, `crypto/*`), then hand-written assembly per `GOARCH` with a pure Go fallback and a test that compares both. The `simd` packages are experimental (`GOEXPERIMENT=simd`): not for shipped code.
+- Feature detection: `golang.org/x/sys/cpu` (`cpu.X86.HasAVX2`). `GOAMD64=v3` only for a fixed fleet.
+- Bounds checks and inlining: the commands under Go Execution Model. Zero allocations: assert `testing.AllocsPerRun`.
+- False sharing: `cpu.CacheLinePad` between fields written by different goroutines.
+
 ## Memory Optimization
 
 - Preallocate when the size is known: `make([]T, 0, n)`, `make(map[K]V, n)`, `strings.Builder.Grow(n)`, `bytes.Buffer.Grow(n)`.

@@ -10,4 +10,6 @@ Summary: what was profiled + key finding + improvement. Example: `"Profiled with
 
 **Benchmarks** (if run): name — before -> after — improvement %.
 
+**Machine Code** (required for a critical hot path): target CPUs and build flags; the hot loop before -> after (time or cycles per element, vector width, checks and calls left); allocations per operation; cache and alignment; what limits the loop now; paths not run.
+
 **Memory / Build Time** (if analyzed): key numbers + actions taken.

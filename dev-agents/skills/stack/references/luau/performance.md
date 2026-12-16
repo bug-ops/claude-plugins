@@ -40,6 +40,15 @@ Wrap every system that runs per frame or per player in a profile label so regres
 - **`buffer`** — binary data and network payloads as `buffer` instead of strings or tables reduces allocation and replication size.
 - **Fast paths** — builtins (`math.*`, `table.insert`, `string.byte`) called on their global names are optimized; overriding or wrapping them disables that.
 
+## Machine-Code Analysis
+
+```bash
+luau-compile --codegenasm --target=x64 src/kernel.luau    # native code of a --!native script with its source; a64 for ARM
+luau-compile --remarks src/kernel.luau                    # builtins, inlining, allocations per line
+```
+
+Look for type checks and fallback calls inside the loop: annotate parameters (`buffer`, `number`, `vector`) so that the checks move out of it. On Roblox, `debug.dumpcodesize()` in the Command Bar lists what was compiled natively, and the Script Profiler marks those functions `<native>`; native code runs only on servers and Android clients, so measure the interpreted path too. Lua mode: `luajit -jdump`.
+
 ## Build Speed
 
 - Cache the Rokit-installed tools, `globalTypes.d.luau`, and package folders in CI, keyed on `rokit.toml` and the lockfile.

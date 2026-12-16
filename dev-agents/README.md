@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.8.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.9.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau-orange)](#stack-profiles)
 
@@ -107,7 +107,7 @@ Expert in:
 **Use when**: Writing tests, setting up test infrastructure, benchmarking performance.
 
 ### performance-engineer
-**Model**: sonnet | **Specialization**: Performance optimization, profiling, build speed improvements
+**Model**: sonnet | **Specialization**: Performance optimization, profiling, performance audits, build speed improvements
 
 Focuses on:
 - Runtime performance optimization
@@ -115,8 +115,10 @@ Focuses on:
 - Memory optimization
 - Profiling (flamegraph, samply; `node --cpu-prof`, clinic.js; py-spy, cProfile, memray)
 - Async performance tuning and bundle size
+- Read-only audit mode: profiles on large input plus a scaling sweep at n and 4n, with findings backed by measurements
+- Mandatory machine-code analysis of critical hot paths: instructions, cache, alignment, SIMD, allocations
 
-**Use when**: Optimizing performance, reducing build times, profiling bottlenecks.
+**Use when**: Optimizing performance, reducing build times, profiling bottlenecks, auditing existing code for inefficiencies.
 
 ### security-maintenance
 **Model**: opus | **Specialization**: Security scanning, dependency management, vulnerability assessment
