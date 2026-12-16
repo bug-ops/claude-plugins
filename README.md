@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-3.9.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-3.10.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, **Go**, and **Luau/Lua** (including Roblox). Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -30,7 +30,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **solve-issue** — Solve GitHub issues end-to-end via worktree + team-develop
   - **triage-and-solve** — Triage open issues by priority, group, and solve
   - **github-issues** — GitHub issue mechanics for every agent that files or manages issues: types, relations, statuses, duplicates, artifacts
-  - **continuous-improvement** — Orchestrates live-tester + researcher + arch-analyst + security-analyst agents for a full CI cycle
+  - **continuous-improvement** — Orchestrates live-tester + researcher + arch-analyst + security-analyst agents for a full CI cycle; `full` ends with a performance audit, and the `perf` focus runs it alone
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, bug filing
   - **rex-terminal** — Real-terminal driver loaded by live-tester and debugger: TUI apps, REPLs, prompts, interactive debuggers, and long-running servers via Rex (optional), tmux, or batch fallback
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity

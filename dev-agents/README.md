@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-3.9.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-3.10.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau-orange)](#stack-profiles)
 
@@ -21,7 +21,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **solve-issue** — Solve GitHub issues end-to-end via worktree + team-develop
   - **triage-and-solve** — Triage open issues by priority, group, and solve
   - **github-issues** — GitHub issue mechanics shared by every agent and skill that files or manages issues: capability detection, issue types, relations, statuses, duplicates, artifacts
-  - **continuous-improvement** — Orchestrator: spawns live-tester, researcher, arch-analyst, and security-analyst by focus, produces a consolidated cycle summary
+  - **continuous-improvement** — Orchestrator: spawns live-tester, researcher, arch-analyst, and security-analyst by focus, produces a consolidated cycle summary; `full` ends with a performance-engineer audit, and the `perf` focus runs it alone
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, cross-interface testing, bug filing
   - **rex-terminal** — Real-terminal driver loaded automatically by live-tester and debugger (not user-invocable): runs TUI and full-screen apps, REPLs, prompts, interactive debuggers, and long-running servers with a fixed size, keys, and screen capture; uses Rex when installed, falls back to tmux, then to batch runs
   - **research-protocol** — Dependency monitoring, research & innovation, competitive parity, research issue filing
@@ -118,7 +118,7 @@ Focuses on:
 - Read-only audit mode: profiles on large input plus a scaling sweep at n and 4n, with findings backed by measurements
 - Mandatory machine-code analysis of critical hot paths: instructions, cache, alignment, SIMD, allocations
 
-**Use when**: Optimizing performance, reducing build times, profiling bottlenecks, auditing existing code for inefficiencies.
+**Use when**: Optimizing performance, reducing build times, profiling bottlenecks, auditing existing code for inefficiencies, or as part of a `continuous-improvement` cycle (`perf`/`full` focus).
 
 ### security-maintenance
 **Model**: opus | **Specialization**: Security scanning, dependency management, vulnerability assessment
@@ -508,9 +508,9 @@ GitHub issue mechanics shared by every agent and skill that files or manages iss
 
 ### continuous-improvement
 
-Orchestrate a full CI cycle by spawning `live-tester`, `researcher`, `arch-analyst`, and `security-analyst` as a named agent team, tracking tasks, and producing a consolidated summary.
+Orchestrate a full CI cycle by spawning `live-tester`, `researcher`, `arch-analyst`, and `security-analyst` as a named agent team, tracking tasks, and producing a consolidated summary. In `full`, `performance-engineer` audits last, alone; the `perf` focus runs only that audit.
 
-**Usage**: `/dev-agents:continuous-improvement [testing|research|dependencies|parity|arch|security|full]`
+**Usage**: `/dev-agents:continuous-improvement [testing|research|dependencies|parity|arch|security|perf|full]`
 
 | Focus | Agents spawned |
 |-------|----------------|
@@ -520,7 +520,10 @@ Orchestrate a full CI cycle by spawning `live-tester`, `researcher`, `arch-analy
 | `parity` | researcher (parity phase) |
 | `arch` | arch-analyst only (type-system, modularity, testability, readability, dry, async) |
 | `security` | security-analyst only (dependencies, unsafe, secrets, input, crypto, auth, panics, supply-chain) |
-| `full` | live-tester + researcher + arch-analyst + security-analyst in parallel |
+| `perf` | performance-engineer only (audit mode) |
+| `full` | live-tester + researcher + arch-analyst + security-analyst in parallel, then performance-engineer alone |
+
+`performance-engineer` runs after every other agent has finished, because parallel builds distort its measurements, and `full` skips it when HEAD is unchanged since the last cycle. Run `perf` by hand before a release or after a large change.
 
 **Workflow**: `TaskCreate` per agent → spawn teammates with `name` (the team forms implicitly) → wait for `SendMessage` with handoff → `TaskUpdate(completed)` → `SendMessage(shutdown_request)`; team directories are cleaned up automatically at session end
 

@@ -49,7 +49,7 @@ When the prompt asks to audit code, or to find inefficiencies without naming a s
 - **Scaling sweep**: run every operation that takes user-sized input on generated inputs of size `n` and `4n`, in varied shapes (one long line, many small records, deep nesting, repeated keys). Time growing well beyond 4x is superlinear: find the loop. Cover public API that nothing in the repository calls; a profile never shows it.
 - A finding carries a measurement: before/after numbers, or the sweep for superlinear growth. An unmeasured micro-optimization is one line in the report, never an issue.
 - State what each replacement assumes at this site (order, duplicates, stored indices, float results) and how you checked it.
-- File no issues yourself: report the findings as Follow-ups.
+- File no issues yourself: report the findings as Follow-ups. In a `continuous-improvement` cycle the orchestrator files them.
 
 # Machine-Code Analysis
 
