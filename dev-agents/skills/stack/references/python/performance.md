@@ -73,6 +73,10 @@ Rules: benchmark the installed package on the production interpreter; assert on 
 - **The GIL**: threads do not run Python bytecode in parallel on the default build. I/O-bound work scales with threads or asyncio; CPU-bound work needs processes, an interpreter pool, or the free-threaded build, where every C extension in the tree must declare support.
 - **The JIT** (experimental since 3.13) changes nothing you should design around; measure on the interpreter you deploy.
 
+## Machine-Code Analysis
+
+Applies to the native part of the program: a Cython, C, or Rust extension, or the NumPy kernels it calls. Read that code with the tools of its language (for a Rust extension, the `rust` profile); `python -X perf` with `perf record` (Linux) attributes native and Python frames together. For pure Python, `dis.dis(f, adaptive=True)` after a warm-up shows whether the hot loop runs specialized instructions (`BINARY_OP_ADD_INT`). Past that, vectorize with NumPy or move the loop into an extension.
+
 ## Start-up and Import Time
 
 ```bash

@@ -90,6 +90,14 @@ Rules: consume every result (`do_not_optimize`, or assign to a module-level sink
 - Avoid `arguments`, `eval`, and `with` in hot code.
 - Investigate with `node --trace-opt --trace-deopt dist/app.js | grep <functionName>`; a function that deopts repeatedly in a hot loop is a target.
 
+## Machine-Code Analysis
+
+```bash
+node --print-opt-code --print-opt-code-filter=<function> dist/app.js   # optimized machine code of one function
+```
+
+Use it to confirm that the hot loop runs optimized, without deopts, boxed numbers, or calls; V8 decides the instructions and does not vectorize. When a typed-array loop still misses its target, move the kernel to WebAssembly SIMD or a native addon, and analyze that code with the tools of its language.
+
 ## Build Speed
 
 ```bash

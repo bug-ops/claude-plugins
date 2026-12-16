@@ -66,6 +66,23 @@ Profile and debug optimized code with `--profile profiling`; the stripped `relea
 
 Pre-allocate with `Vec::with_capacity(known_size)`. Reuse buffers across loop iterations (`buffer.clear()` instead of allocating). Use `Cow<str>` when ownership depends on input. Prefer iterators with `collect::<Vec<_>>()` (uses `size_hint`) over manual `push` loops.
 
+## Machine-Code Analysis
+
+```bash
+samply record target/profiling/app                    # samples per instruction: the hot function's assembly view
+objdump --disassemble --demangle --no-show-raw-insn --disassemble-symbols='app::kernel' target/profiling/app   # LLVM objdump; GNU: -dC --disassemble='app::kernel'
+cargo asm --lib 'app::kernel' --rust                  # cargo-show-asm: assembly with source; --mca adds llvm-mca
+perf stat -e instructions,cycles,branch-misses,cache-misses target/profiling/app   # Linux; "CPU Counters" in Instruments on macOS
+```
+
+- Disassemble the linked binary: `--emit asm` shows a crate before cross-crate LTO. An inlined function has no symbol; read it inside its caller.
+- `rustflags` in `~/.cargo/config.toml` override the project's profile (`codegen-units`, `target-cpu`) and skew measurements: check that file first.
+- **Allocations**: assert the count in a test with `dhat::Profiler::builder().testing().build()` and `dhat::HeapStats::get().total_blocks`.
+- **Float reductions do not vectorize by themselves.** Summing 4096 `f32` on an M3: 3392 ns with `iter().sum()` (76 instructions), 176 ns with 16 lanes over `as_chunks` (81 instructions). `algebraic_add` (1.98+) is the shorter form. Integer reductions and element-wise loops usually vectorize, also with indexing.
+- **Target CPU**: the `x86-64` baseline is SSE2 without FMA, where `mul_add` is a libm call. For unknown hardware put the whole scan, not one element, behind `is_x86_feature_detected!` in a `#[target_feature(enable = "avx2,fma")]` function. `aarch64` always has NEON and FMA. `-C target-cpu` only for fixed hardware, never `native` in a build that ships.
+- **Layout**: rustc orders the fields of a default-`repr` type itself. Split hot data out of wide records: one `f32` per 128-byte record read 26 times slower than a `Vec<f32>` (1 M elements).
+- **False sharing**: `crossbeam_utils::CachePadded`; four threads on adjacent atomics ran 12 times slower than padded ones (the M3 cache line is 128 bytes).
+
 ## Concurrency Tuning
 
 CPU-bound work runs through `tokio::task::spawn_blocking`; size the blocking pool to about the number of cores (`std::thread::available_parallelism()`); more threads than cores only add contention.

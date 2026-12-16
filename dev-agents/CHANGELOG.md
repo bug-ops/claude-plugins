@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9.0] - 2026-12-16
+
+### Added
+
+- `performance-engineer` audit mode: read-only, with a profile on large input, a scaling sweep at `n` and `4n`, and findings backed by measurements. (#107)
+- Mandatory machine-code analysis of critical hot paths in `performance-engineer` (instructions, cache, alignment, SIMD, allocations), with the commands for each language in the `performance.md` profiles. (#107)
+
 ## [3.8.0] - 2026-12-14
 
 ### Added
