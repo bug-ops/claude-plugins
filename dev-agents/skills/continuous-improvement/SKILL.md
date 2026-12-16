@@ -1,19 +1,20 @@
 ---
 name: continuous-improvement
-description: "Orchestrate a continuous improvement cycle: spawn live-tester for live testing, researcher for dependency monitoring and research, arch-analyst for code quality and architecture review, and security-analyst for vulnerability scanning. Read-only; aggregates findings into a cycle journal. Runs as an agent team when CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1, otherwise (including headless `claude -p`, /loop, /schedule) as background subagents."
-when_to_use: "'run a CI cycle', 'continuous improvement', 'live-test the latest changes', 'monitor dependencies', 'audit architecture and security', 'what should we improve next'."
-argument-hint: "[testing|research|dependencies|parity|arch|security|full]"
+description: "Orchestrate a continuous improvement cycle: spawn live-tester for live testing, researcher for dependency monitoring and research, arch-analyst for code quality and architecture review, security-analyst for vulnerability scanning, and performance-engineer for a performance audit. Read-only; aggregates findings into a cycle journal. Runs as an agent team when CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1, otherwise (including headless `claude -p`, /loop, /schedule) as background subagents."
+when_to_use: "'run a CI cycle', 'continuous improvement', 'live-test the latest changes', 'monitor dependencies', 'audit architecture and security', 'audit performance', 'what should we improve next'."
+argument-hint: "[testing|research|dependencies|parity|arch|security|perf|full]"
 allowed-tools: Bash(printenv *), Bash(ls *), Bash(test *), Bash(echo *), Bash(grep *), Bash(sort *), Bash(tail *), Bash(dirname *), Bash(git rev-parse *), Bash(git fetch *), Bash(git symbolic-ref *), Bash(git branch *), Bash(git merge --ff-only *), Bash(git log *), Bash(gh issue list *), Bash(gh issue create *), Bash(gh issue edit *), Bash(gh label create *)
 ---
 
 # Continuous Improvement Orchestrator
 
-Run a continuous improvement cycle for the current Rust, TypeScript, Python, Go, or Luau/Lua project by coordinating four specialized agents:
+Run a continuous improvement cycle for the current Rust, TypeScript, Python, Go, or Luau/Lua project by coordinating specialized agents:
 
 - **`live-tester`** — syncs with remote, executes the project binary live, detects anomalies and regressions, tracks coverage, files bug issues
 - **`researcher`** — monitors dependency health, researches new techniques, tracks competitive parity, files research and dependency issues
 - **`arch-analyst`** — audits existing codebase for type system anti-patterns, DRY violations, architectural debt, API naming issues, and async concurrency problems; files improvement issues (read-only)
 - **`security-analyst`** — scans existing codebase for vulnerabilities: dependency advisories, unsafe code, exposed secrets, injection and input-validation gaps, crypto misuse, broken auth, panic-based DoS, and supply-chain risk; files security issues (read-only)
+- **`performance-engineer`** — audits the code for work that is slow or grows faster than its input, backed by measurements; reports findings, the orchestrator files them (read-only)
 
 **Focus**: $ARGUMENTS
 
@@ -25,7 +26,10 @@ Run a continuous improvement cycle for the current Rust, TypeScript, Python, Go,
 | `parity` | researcher only (parity phase) |
 | `arch` | arch-analyst only (type-system, modularity, testability, readability, dry, async) |
 | `security` | security-analyst only (dependencies, unsafe, secrets, input, crypto, auth, panics, supply-chain) |
-| `full` | live-tester + researcher + arch-analyst + security-analyst in parallel |
+| `perf` | performance-engineer only (audit mode) |
+| `full` | live-tester + researcher + arch-analyst + security-analyst in parallel, then performance-engineer alone |
+
+`performance-engineer` always runs alone, after every other agent has finished: parallel builds and tests on the same machine distort its measurements, and it distorts theirs. In `full` it is skipped when HEAD is unchanged; the `perf` focus runs it in any case. `live-tester` detects a benchmark regression; `performance-engineer` finds its cause and the code that was slow all along.
 
 ## Hard Rules
 
@@ -33,7 +37,7 @@ Run a continuous improvement cycle for the current Rust, TypeScript, Python, Go,
 2. **NEVER run live tests, research, or security scans directly** — spawn the appropriate agent
 3. All spawned agents are read-only with respect to source code; they only write to `.local/`
 4. CI sessions never fix anything: every finding, including a symptom without a known root cause, becomes an issue, and fixes run in a separate team session (`/dev-agents:team-develop`)
-5. The orchestrator is the single writer of the cycle journal and `process-notes.md`, the single filer of the cross-agent `testing-infra` issue, and the single collector of `follow_ups`; spawned agents report all of it in their handoffs
+5. The orchestrator is the single writer of the cycle journal and `process-notes.md`, the single filer of the cross-agent `testing-infra` issue, the single collector of `follow_ups`, and the filer of `performance-engineer` findings; spawned agents report all of it in their handoffs
 6. `.local/testing/` artifacts live under the **main repository root**, even when the cycle runs from a git worktree; handoffs stay in the current directory's `.local/handoff/{run-id}/` (the `team-lead` run directory)
 
 ## Project-Specific Rules
@@ -85,6 +89,7 @@ Before spawning, sync and decide the cycle mode:
 |---|---|
 | `live-tester` | Tests the stalest `Untested`/`Partial` rows and `Tested` rows whose dependencies moved |
 | `arch-analyst`, `security-analyst` | Audit the modules least recently covered, found in the `Modules audited` lines of prior `journal/ci-*.md` entries for that role |
+| `performance-engineer` | `perf` focus: audits the operations and modules least recently covered, found the same way. `full` focus: not spawned; note it in the journal |
 | `researcher` | Delta check only |
 
 A re-verification with zero findings is a valid cycle outcome.
@@ -134,6 +139,10 @@ _(populated by the orchestrator from arch-analyst's handoff)_
 
 _(populated by the orchestrator from security-analyst's handoff)_
 
+### Performance Audit
+
+_(populated by the orchestrator from performance-engineer's handoff)_
+
 ### Next Cycle Priorities
 
 _(populated after cycle completes)_
@@ -149,6 +158,7 @@ Create tasks upfront based on focus:
 | `research` | researcher | focus is `research`, `dependencies`, `parity`, or `full` |
 | `architecture` | arch-analyst | focus is `arch` or `full` |
 | `security` | security-analyst | focus is `security` or `full` |
+| `performance` | performance-engineer | focus is `perf`, or `full` with a changed HEAD |
 
 ## Spawn Template
 
@@ -165,7 +175,7 @@ Report: include file paths and issue URLs.
 
 ## Step 1: Spawn agents
 
-Spawn all applicable agents in a **single message** so they run in parallel.
+Spawn all applicable agents except performance-engineer in a **single message** so they run in parallel. With focus `perf` go straight to Step 2.
 
 | Agent | Spawn when |
 |-------|------------|
@@ -173,6 +183,7 @@ Spawn all applicable agents in a **single message** so they run in parallel.
 | researcher | focus is `research`, `dependencies`, `parity`, or `full` |
 | arch-analyst | focus is `arch` or `full` |
 | security-analyst | focus is `security` or `full` |
+| performance-engineer | focus is `perf`, or `full` with a changed HEAD — in Step 2, not here |
 
 **live-tester**:
 
@@ -252,13 +263,38 @@ TaskUpdate(taskId: "security", owner: "security-analyst", status: "in_progress")
 
 **WAIT** for all spawned agents (teams engine: messages with Handoff blocks; subagents engine: task notifications, with the report in the agent's hand-back message in auto mode). Then update their tasks to `completed`. Apply the Agent outcomes table from Step 0 to partial or failed results.
 
+## Step 2: Performance audit (focus `perf`, or `full` with a changed HEAD)
+
+Spawn performance-engineer only when no other agent of the cycle is running: every one has reported or failed, and on the teams engine is shut down (Step 2.5). A failed agent does not cancel this step.
+
+**performance-engineer** (leave the `Issues:` line out of its spawn block; the prompt below replaces it):
+
+```
+TaskCreate(subject: "performance", description: "Performance audit")
+Agent({
+  subagent_type: "dev-agents:performance-engineer",
+  description: "Performance audit",
+  name: "performance-engineer",
+  prompt: "{template}
+
+Audit the performance of this project in your Audit Mode.
+This is a READ-ONLY pass — do NOT modify source files; prototypes and benchmarks go under `.local/`.
+Changed HEAD: start with the operations touched since {previous-sha}. <Add each benchmark regression to explain: from this cycle's live-tester handoff, else from the last journal.>
+Issues: file none. Put every measured finding under Follow-ups with its numbers, input sizes, and preconditions, and repeat it under `## Findings` with `—` for the issue; the orchestrator files it.
+Project-specific rules: <paste .claude/rules/continuous-improvement.md if it exists, else omit>"
+})
+TaskUpdate(taskId: "performance", owner: "performance-engineer", status: "in_progress")
+```
+
+**WAIT** for it in the same way, then shut it down and continue with Step 3.
+
 ## Step 2.5: Shutdown Agents (teams engine only)
 
 Shut down each agent as soon as it completes, per the `team-lead` protocol (Shutdown).
 
 ## Step 3: Complete Cycle Summary
 
-Aggregate results from the agent handoffs and complete the remaining sections of `{journal-path}`. Number the Findings table once, here, from the rows each handoff lists under `## Findings`; every agent section also ends with a `Modules audited:` line copied from the handoff. Collect the `Follow-ups` of every handoff with `follow_ups` above 0 as well: file each one that carries evidence, following the filing rules of [Issue Management](references/issue-management.md) (duplicate check, `P0`-`P4` and category labels at creation), and record it as a Findings row.
+Aggregate results from the agent handoffs and complete the remaining sections of `{journal-path}`. Number the Findings table once, here, from the rows each handoff lists under `## Findings`; every agent section also ends with a `Modules audited:` line copied from the handoff. Collect the `Follow-ups` of every handoff with `follow_ups` above 0 as well: file each one that carries evidence, following the filing rules of [Issue Management](references/issue-management.md) (duplicate check, `P0`-`P4` and category labels at creation), and record it as a Findings row. For `performance-engineer` this covers every finding: file each with the `performance` label, the measurements, and the preconditions in the body, then put the issue number into the row it already has.
 
 ```markdown
 ### Live Testing
@@ -288,6 +324,14 @@ Aggregate results from the agent handoffs and complete the remaining sections of
 - Scanner results: <dependency scanners from the stack profile, e.g. cargo deny / npm audit> <pass/fail, N advisories> | gitleaks <clean/N hits>
 - Issues filed: <links>
 - Top security risk: <one-sentence summary; note if immediate rotation/patch is required>
+- Modules audited: <list>
+
+### Performance Audit
+
+- Operations profiled and swept at `n` and `4n`: <list>
+- Findings: <count>, each with before/after or scaling numbers
+- Issues filed: <links>
+- Top performance concern: <one-sentence summary>
 - Modules audited: <list>
 
 ### Process Retrospective
