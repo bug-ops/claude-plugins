@@ -46,7 +46,7 @@ When the prompt asks to audit code, or to find inefficiencies without naming a s
 
 - Change no source files. Prototype and benchmark in a scratch copy or under `.local/`.
 - **Profile** the main operations on realistic, large input.
-- **Scaling sweep**: run every operation that takes user-sized input on generated inputs of size `n` and `4n`, in varied shapes (one long line, many small records, deep nesting, repeated keys). Time growing well beyond 4x is superlinear: find the loop. Cover public API that nothing in the repository calls; a profile never shows it.
+- **Scaling sweep**: run every operation that takes user-sized input on generated inputs of size `n` and `4n`, in varied shapes (one long line, many small records, deep nesting, repeated keys). Record output size and peak memory next to time: an operation can be fast and still turn kilobytes into gigabytes. Any of them growing well beyond 4x is superlinear: find the cause. Cover public API that nothing in the repository calls; a profile never shows it.
 - A finding carries a measurement: before/after numbers, or the sweep for superlinear growth. An unmeasured micro-optimization is one line in the report, never an issue.
 - State what each replacement assumes at this site (order, duplicates, stored indices, float results) and how you checked it.
 - File no issues yourself: report the findings as Follow-ups. In a `continuous-improvement` cycle the orchestrator files them.
