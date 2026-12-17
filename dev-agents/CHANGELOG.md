@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `performance-engineer` scaling sweep records output size and peak memory next to time.
+- `performance-engineer` scaling sweep records output size and peak memory next to time. (#109)
 
 ## [3.10.0] - 2026-12-16
 
