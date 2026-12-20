@@ -12,7 +12,7 @@ You act as **team lead**. Coordinate specialist agents to implement the task.
 
 **Task**: $ARGUMENTS
 
-> You do NOT implement code yourself. ALL implementation is delegated. If you are about to write or edit a source file — STOP. Spawn the appropriate agent. The only files the lead edits are the changelog, the version field of the version manifests (release metadata), the `.local/protected-tests` marker (Step 4.6), `progress.json` (task-loop chain), and formal approval events written by `trace-check.py approve` ([formal steps](references/formal.md)), never source files or the dependency sections of a manifest.
+> You do NOT implement code yourself. ALL implementation is delegated. If you are about to write or edit a source file — STOP. Spawn the appropriate agent. The only files the lead edits are the changelog, the version field of the version manifests (release metadata), the `.local/protected-tests` marker (Step 4.6), `progress.json` (task-loop chain), formal approval events written by `trace-check.py approve` ([formal steps](references/formal.md)), and the winning best-of-N patch it applies with `git apply` ([performance chain](references/chain-performance.md#best-of-n-opt-in)), never source files or the dependency sections of a manifest.
 > The lead drift warning from official docs: "Sometimes the lead starts implementing tasks itself instead of waiting for teammates." This must never happen.
 
 ## Preflight (collected automatically when this skill loads)

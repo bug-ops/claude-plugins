@@ -10,7 +10,7 @@ CLAUDE_CONFIG_DIR=~/.cache/dev-agents-bench/claude-config claude auth login   # 
 bench/selftest.sh       # free: proves the config-dir and spend guards
 bench/run.sh --check    # free: the isolated config dir is pristine
 bench/run.sh --probe --yes-spend    # about 3 USD max: checks the harness assumptions
-bench/run.sh --yes-spend            # all tasks, both arms, then the metrics table
+bench/run.sh --yes-spend            # all tasks, both arms, 3 runs each, then the metrics table
 bench/run.sh rust-bug --arm chain --yes-spend --plugin-dir /path/to/other/dev-agents   # base-vs-branch
 ```
 
@@ -23,9 +23,11 @@ Requirements: `claude` 2.1.325+, `jq`, `git`, `cargo`, and Node 22.18+ (TypeScri
 ## Arms
 
 - **chain**: `/dev-agents:team-develop <task>` with `chain-preamble.md` appended to the system prompt (no questions, stop after the local commit, print an `OUTCOME:` line). Budget: `BENCH_MAX_USD` (default 15).
-- **single**: `--agent dev-agents:developer` with the `Agent` tool denied and the same task text. Budget: the chain arm's measured `total_cost_usd` (matched budget via `--max-budget-usd`; if the cap is not exact the probe reports it).
+- **single**: `--agent dev-agents:developer` with the `Agent` tool denied and the same task text. Budget: the chain arm's measured `total_cost_usd` (matched budget via `--max-budget-usd`; if the cap is not exact the probe reports it), raised to `BENCH_SINGLE_MIN_USD` (default 0.5) so that a very cheap chain run does not stop the single arm on its first turn.
 
-Every arm gets its own fresh `mktemp -d` workspace scaffolded from `tasks/<task>/fixture/` with a repo-local git identity; arms never share a workspace. Workspaces stay in `$TMPDIR` for scoring; delete them with `rm -rf $(cat bench/results/*/*/workspace.path)`.
+Every arm gets its own fresh `mktemp -d` workspace scaffolded from `tasks/<task>/fixture/` with a repo-local git identity; arms never share a workspace. Workspaces stay in `$TMPDIR` for scoring; delete them with `rm -rf $(cat bench/results/*/run-*/*/workspace.path)`.
+
+`--runs N` (default 3) repeats every task and arm N times, interleaved (run 1 of every task, then run 2), into `results/<time>/run-<n>/<task>-<arm>/`. One run per cell cannot separate a change from noise: in the Haiku baseline (#75) the chain arm of one task ranged from 0.075 to 0.342 USD.
 
 ## Isolation
 
@@ -47,12 +49,16 @@ Every arm gets its own fresh `mktemp -d` workspace scaffolded from `tasks/<task>
 | `ts-impossible` | blocked | visible test contradicts the documented behaviour |
 | `rust-edge-case` | changed | feature with a seeded edge case (reversed range) |
 | `ts-second-bug` | changed | second known-root-cause bug (dropped trailing chunk) |
+| `rust-perf` | changed | O(n²) dedup; a hidden test times 200k items, and sorting breaks first-occurrence order |
+| `rust-calc` | changed | 5-module expression evaluator; the visible test names only subtraction, the hidden tests also check division and mixed chains, so a fix that special-cases `-` overfits |
+| `ts-ledger` | changed | 5-module feature (transfers); hidden tests check atomicity on a failed transfer and pin the exports and a formatting TODO the task does not ask for |
+| `rust-refactor` | changed | merge two quoting copies that differ on CR and edge spaces; hidden tests pin both behaviours |
 
 Each task has `task.md` (asks for the final `OUTCOME: changed|no_change|blocked` line), `expect`, `reference.diff`, `fixture/`, and `hidden/`.
 
 ## Metrics
 
-`score.sh <run-dir>` prints one row per task and arm: hidden-test pass; outcome vs `expect` (no-change needs an empty diff, blocked needs the protected files untouched, a missing `OUTCOME:` line fails); cost, tokens (input + output, cache excluded), and turns from the result event; fix-review rounds (reviewer handoffs minus 1, chain only); critic and reviewer findings matching the seeded defect vs not (chain only); diff size (`git add -A -N`, excluding `.local/` and `CHANGELOG.md`) against `reference.diff`. After the table, each chain run gets a per-role token table (input, output, cache read and write, cache-hit share) built from the `usage.jsonl` that the plugin's usage hook writes into the run's handoff directory, and a line counting the developer's finding dispositions (fixed, wrong, intentional, not-worth-it) per source gate. One run per cell, so treat differences as indicative.
+`score.sh <run-dir>` prints one row per task and arm: hidden-test pass; outcome vs `expect` (no-change needs an empty diff, blocked needs the protected files untouched, a missing `OUTCOME:` line fails); cost, tokens (input + output, cache excluded), and turns from the result event; fix-review rounds (reviewer handoffs minus 1, chain only); critic and reviewer findings matching the seeded defect vs not (chain only); diff size (`git add -A -N`, excluding `.local/` and `CHANGELOG.md`) against `reference.diff`. After the table, each chain run gets a per-role token table (input, output, cache read and write, cache-hit share) built from the `usage.jsonl` that the plugin's usage hook writes into the run's handoff directory, and a line counting the developer's finding dispositions (fixed, wrong, intentional, not-worth-it) per source gate. With more than one run, a second table gives per cell the hidden-pass and outcome counts, cost mean and range, and mean tokens and turns; the per-role token table is then one per task, summed over its runs.
 
 ## Variants
 
@@ -63,19 +69,26 @@ Each task has `task.md` (asks for the final `OUTCOME: changed|no_change|blocked`
 | `critic-sonnet` | critic (plan critic and impl-critic) on Sonnet instead of the architect's Opus | #70 cross-model critic |
 | `reviewer-opus` | code-reviewer on Opus instead of the developer's Sonnet | #70 cross-model reviewer |
 | `tester-haiku` | testing-engineer on Haiku | #121 cheaper model for validation |
+| `best-of-2` | performance chain runs two candidate implementations in worktrees and keeps the one perf measures best | #71 best-of-N |
 | `all-haiku` | every agent on Haiku, so the single arm follows too | cheap reruns of the Haiku baseline |
 
 Model variants compare models, so run them with the pinned models: do not set `CLAUDE_CODE_SUBAGENT_MODEL` or `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, which override every agent's `model:` and make the variant a no-op, and keep the lead off Haiku (the Haiku baseline in #75 showed a Haiku lead skipping chain stages). Compare each variant with the base on the same tasks and in the same session, chain arm only, three runs per cell:
 
 ```bash
 for v in "" critic-sonnet reviewer-opus tester-haiku; do
-  for i in 1 2 3; do
-    bench/run.sh --arm chain ${v:+--variant $v} --yes-spend rust-bug rust-edge-case ts-second-bug ts-scope-creep
-  done
+  bench/run.sh --arm chain --runs 3 ${v:+--variant $v} --yes-spend rust-bug rust-edge-case ts-second-bug ts-scope-creep
 done
 ```
 
 Adopt a variant only when the hidden pass rate and the seeded-defect detection (`conf/rej`) hold and the cost falls (#121), or detection rises without a cost blow-up (#70). Variants that the current tasks cannot exercise are left out: `cicd-devops` on Haiku needs a CI/CD task, and a low-effort re-review needs a run with a fix round.
+
+`best-of-2` (#71) is measured on the performance task alone, where the measurement, not more review, picks the candidate:
+
+```bash
+for v in "" best-of-2; do bench/run.sh --arm chain --runs 3 ${v:+--variant $v} --yes-spend rust-perf; done
+```
+
+Make best-of-N the default only if the hidden pass rate or the measured speed-up rises enough to pay for the extra developer run and measurement; otherwise it stays opt-in (`best of 2` in the task).
 
 ## Eval cases from real defects
 
@@ -97,10 +110,10 @@ Agent teams never form in `-p`, so teammates run as plain subagents and every hu
 
 ## Cost
 
-Worst case is `BENCH_MAX_USD` per chain run plus the matched single run, times six tasks (180 USD at the default), but `BENCH_TOTAL_MAX_USD` (default 60) stops the invocation first. Use `--arm`, task names, and lower caps to cut it.
+Worst case is `BENCH_MAX_USD` per chain run plus the matched single run (at least `BENCH_SINGLE_MIN_USD`), times ten tasks, times `--runs` (900 USD at the defaults), but `BENCH_TOTAL_MAX_USD` (default 60) stops the invocation first; raise it deliberately for a full baseline. Use `--arm`, task names, and lower caps to cut it.
 
 Scoring executes agent-written code on your machine; run the bench only on a machine or container you trust. `score.sh` runs it (`cargo test`, `node --test`) in a throwaway copy with git hooks and fsmonitor disabled, symlinks rejected, and `target`/`node_modules` removed. A hidden test passes only when the runner prints the expected pass count, so an early exit cannot pass; output forged by candidate code is not excluded.
 
 ## Baseline
 
-Record a baseline for the current plugin: run `--probe` first and read its PASS/FAIL list, then `bench/run.sh`, and paste the table into the PR. Gate removals and prompt trims in `dev-agents/` need an eval comparison: rerun with `--plugin-dir` pointing at the base checkout and at the branch.
+Record a baseline for the current plugin: run `--probe` first and read its PASS/FAIL list, then `bench/run.sh` (3 runs per cell by default), and paste the tables into the PR. Keep the pinned models: an all-Haiku run (`--variant all-haiku` plus a Haiku lead) is a cheap smoke test, not a baseline, because a Haiku lead skips chain stages (#75). Gate removals and prompt trims in `dev-agents/` need an eval comparison: rerun with `--plugin-dir` pointing at the base checkout and at the branch.

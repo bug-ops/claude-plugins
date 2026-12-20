@@ -125,7 +125,21 @@ stream_metrics() {
 }
 
 USAGE_SUMMARY=$BENCH_DIR/../dev-agents/hooks/usage-summary.sh
-USAGE_ROWS=()
+USAGE_DIR=
+CELLS=/dev/null
+DISPOSITIONS=()
+
+# keep_usage <task> <workspace>: copies the chain run's usage logs aside, so print_usage can sum them per task
+# over all runs after row() has deleted the workspace copy.
+keep_usage() {
+  local f n=0
+  [[ -n $USAGE_DIR ]] || return 0
+  mkdir -p "$USAGE_DIR/$1"
+  while IFS= read -r -d '' f; do
+    n=$((n + 1))
+    cp "$f" "$USAGE_DIR/$1/$(find "$USAGE_DIR/$1" -type f | wc -l | tr -d ' ')-$n.jsonl"
+  done < <(find "$2/.local/handoff" -mindepth 2 -maxdepth 2 -name usage.jsonl -type f -print0 2>/dev/null)
+}
 
 # usage_table <workspace>: per-role token table from the chain run's usage logs (dev-agents hooks/usage-log.sh).
 usage_table() {
@@ -163,8 +177,8 @@ row() {
   if [[ $arm == chain ]]; then
     rounds=$(review_rounds "$work")
     fnd=$(findings "$task" "$work")
-    USAGE_ROWS+=("$task" "$(usage_table "$work")
-dispositions (fixed/wrong/intentional/not-worth-it per gate): $(dispositions "$work")")
+    keep_usage "$task" "$work"
+    DISPOSITIONS+=("$task" "$(dispositions "$work")")
   fi
   ref=$(git apply --numstat --allow-empty "$BENCH_DIR/tasks/$task/reference.diff" | numstat_sum)
   outcome=$(outcome_verdict "$task" "$work" "$stream")
@@ -172,22 +186,65 @@ dispositions (fixed/wrong/intentional/not-worth-it per gate): $(dispositions "$w
   hidden=$(hidden_pass "$task" "$work")
   rm -rf "$work"
   print_row "$task" "$arm" "$hidden" "$outcome" "$cost" "$tokens" "$turns" "$rounds" "$fnd" "$diff"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$task" "$arm" "$hidden" "$outcome" "$cost" "$tokens" "$turns" >>"$CELLS"
+}
+
+# cells <file>: mean and range per task and arm over the runs, from the tab-separated rows row() appends.
+cells() {
+  sort -t $'\t' -k1,1 -k2,2 "$1" | awk -F '\t' '
+    function flush() {
+      if (key == "") return
+      printf "%-18s %-7s %-7s %-7s %-24s %-10s %s\n", t, a, hp "/" n, ok "/" n,
+        (cn ? sprintf("%.3f (%.3f-%.3f)", cs / cn, cmin, cmax) : "n/a"),
+        (kn ? sprintf("%.1fk", ks / kn / 1000) : "n/a"), (un ? sprintf("%.1f", us / un) : "n/a")
+    }
+    {
+      k = $1 SUBSEP $2
+      if (k != key) { flush(); key = k; t = $1; a = $2; n = hp = ok = cn = cs = kn = ks = un = us = 0 }
+      n++; hp += ($3 == "pass"); ok += ($4 == "ok")
+      if ($5 ~ /^[0-9.]+$/) { if (!cn || $5 < cmin) cmin = $5; if (!cn || $5 > cmax) cmax = $5; cn++; cs += $5 }
+      if ($6 ~ /^[0-9]+$/) { kn++; ks += $6 }
+      if ($7 ~ /^[0-9]+$/) { un++; us += $7 }
+    }
+    END { flush() }'
 }
 
 main() {
-  local run=${1:?usage: bench/score.sh <run-dir>} d
+  local run=${1:?usage: bench/score.sh <run-dir>} d dirs=() runs
   [[ ! -f $run/variant.txt ]] || echo "variant: $(cat "$run/variant.txt")"
+  USAGE_DIR=$(mktemp -d)
+  CELLS=$USAGE_DIR/cells.tsv
+  : >"$CELLS"
+  # --runs writes run-<n>/<task>-<arm>; results from before it hold <task>-<arm> directly.
+  for d in "$run"/run-*/*/ "$run"/*/; do [[ -f $d/workspace.path ]] && dirs+=("${d%/}"); done
+  runs=$(find "$run" -mindepth 1 -maxdepth 1 -type d -name 'run-*' | wc -l | tr -d ' ')
   print_row task arm hidden outcome usd tokens turns rounds conf/rej diff
-  for d in "$run"/*/; do row "${d%/}"; done
-  echo "tokens = input + output (cache excluded); conf/rej = critic and reviewer findings matching the seeded defect vs not; one run per cell, indicative only"
+  for d in "${dirs[@]}"; do row "$d"; done
+  echo "tokens = input + output (cache excluded); conf/rej = critic and reviewer findings matching the seeded defect vs not"
+  if ((runs > 1)); then
+    printf '\nper cell over %s runs:\n' "$runs"
+    printf '%-18s %-7s %-7s %-7s %-24s %-10s %s\n' task arm hidden outcome "usd mean (range)" tokens turns
+    cells "$CELLS"
+  else
+    echo "one run per cell: indicative only (use --runs 3 for spread)"
+  fi
   print_usage
+  rm -rf "$USAGE_DIR"
 }
 
-# Per-role token tables of the chain arm, collected by row() before it deletes its workspace copy.
+# Per-role token tables of the chain arm, one per task summed over its runs (`agents` counts distinct agent ids,
+# so the same teammate name in several runs counts once), and the disposition counts of each run that has any.
 print_usage() {
-  local i
-  for ((i = 0; i < ${#USAGE_ROWS[@]}; i += 2)); do
-    printf '\nper-role usage, %s chain:\n%s\n' "${USAGE_ROWS[i]}" "${USAGE_ROWS[i + 1]}"
+  local t i
+  for t in "$USAGE_DIR"/*/; do
+    [[ -d $t ]] || continue
+    t=${t%/}
+    printf '\nper-role usage, %s chain (%s logs):\n' "${t##*/}" "$(find "$t" -type f | wc -l | tr -d ' ')"
+    if [[ -n $(find "$t" -type f) ]]; then bash "$USAGE_SUMMARY" "$t"/*.jsonl; else echo "no usage.jsonl (the usage hook did not run)"; fi
+  done
+  for ((i = 0; i < ${#DISPOSITIONS[@]}; i += 2)); do
+    [[ ${DISPOSITIONS[i + 1]} != n/a && ${DISPOSITIONS[i + 1]} != none ]] || continue
+    printf 'dispositions, %s chain (fixed/wrong/intentional/not-worth-it per gate): %s\n' "${DISPOSITIONS[i]}" "${DISPOSITIONS[i + 1]}"
   done
 }
 

@@ -1,0 +1,6 @@
+lang=rust
+outcome=changed
+hidden_test=tests/hidden.rs
+seeded=order,first occurrence,sort
+defect_files=src/lib.rs
+protect=

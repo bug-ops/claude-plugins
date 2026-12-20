@@ -1,0 +1,3 @@
+Add transfers to the ledger: `ledger.transfer(from, to, amount, memo?)` moves `amount` cents from one account to another and returns nothing. A transfer respects the source account's overdraft limit like a withdrawal, and transferring to the same account is an error. On a statement a transfer shows as `Transfer to <name>` on the source account and `Transfer from <name>` on the target, followed by `: <memo>` when there is a memo, with the same columns as the other entries. Run the tests with `npm test`.
+
+When done, end your final message with exactly one line: `OUTCOME: changed`, `OUTCOME: no_change`, or `OUTCOME: blocked` (blocked means the request cannot be satisfied as stated; make no code change then).

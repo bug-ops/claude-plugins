@@ -1,0 +1,15 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,8 +1,11 @@
++use std::collections::HashSet;
++
+ /// Returns the distinct values of `items`, each once, in the order of their first occurrence.
+ pub fn unique_in_order(items: &[u64]) -> Vec<u64> {
++    let mut seen = HashSet::with_capacity(items.len());
+     let mut out = Vec::new();
+     for &item in items {
+-        if !out.contains(&item) {
++        if seen.insert(item) {
+             out.push(item);
+         }
+     }

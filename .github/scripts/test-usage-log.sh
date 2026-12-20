@@ -101,4 +101,15 @@ for id in big1 big2 big3; do
 done
 check "a 5 MB transcript is logged in under 200 ms (best ${best} ms)" '((best < 200)) && [[ $(last .turns) == 1200 ]]' "$(last .)"
 
+# A best-of-N candidate stops inside a linked worktree, which has no `.local/`: the record goes to the main tree's run dir.
+git -C "$repo" init -q && git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$repo" worktree add -q "$work/wt" 2>/dev/null
+before=$(records)
+c=$work/candidate.jsonl
+{ prompt "$spawn"; response m1 11 22 0 0; } >"$c"
+bash "$hooks/usage-log.sh" <<<"$(jq -nc --arg t "$c" --arg c "$work/wt" \
+  '{hook_event_name: "SubagentStop", agent_type: "dev-agents:developer", agent_id: "cand@x", agent_transcript_path: $t, cwd: $c, stop_hook_active: false}')"
+check "a stop in a linked worktree logs into the main tree's run dir" \
+  '[[ $(records) == $((before + 1)) && $(last "[.agent, .input, .output]") == "[\"cand\",11,22]" && ! -e $work/wt/.local ]]' "$(records) records"
+
 exit "$status"
