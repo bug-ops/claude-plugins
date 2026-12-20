@@ -54,6 +54,20 @@ Each task has `task.md` (asks for the final `OUTCOME: changed|no_change|blocked`
 
 `score.sh <run-dir>` prints one row per task and arm: hidden-test pass; outcome vs `expect` (no-change needs an empty diff, blocked needs the protected files untouched, a missing `OUTCOME:` line fails); cost, tokens (input + output, cache excluded), and turns from the result event; fix-review rounds (reviewer handoffs minus 1, chain only); critic and reviewer findings matching the seeded defect vs not (chain only); diff size (`git add -A -N`, excluding `.local/` and `CHANGELOG.md`) against `reference.diff`. After the table, each chain run gets a per-role token table (input, output, cache read and write, cache-hit share) built from the `usage.jsonl` that the plugin's usage hook writes into the run's handoff directory, and a line counting the developer's finding dispositions (fixed, wrong, intentional, not-worth-it) per source gate. One run per cell, so treat differences as indicative.
 
+## Eval cases from real defects
+
+A defect that a team-develop run let through is a better eval case than a hand-made fixture. continuous-improvement files a `testing-infra` issue for each one (Escaped defects). To turn it into a task under `tasks/<lang>-escaped-<issue>/`:
+
+- `fixture/`: the smallest slice of the repository at the PR's merge commit that still builds and shows the bug; strip unrelated modules and history.
+- `task.md`: the original task text of the PR, plus the `OUTCOME:` instruction the other tasks use.
+- `hidden/`: the bug report's reproduction as a test that fails on the fixture.
+- `reference.diff`: the fix, cut down to the fixture.
+- `expect`: `outcome=changed`, and `seeded=`/`defect_files=` naming the bug so `conf/rej` counts whether the critic or reviewer caught it.
+
+Run the new task on the base plugin first: it is a useful case only when the chain arm fails its hidden test or misses the defect.
+
+**Reviewer-only changes.** A change to `code-reviewer`, `REVIEW.md`, or the review schema does not need the full paid bench. Claude Code's bundled `/eval-builder` (2.1.346+, beta, Claude subscription sign-in) replays `/code-review` on this repository's past bugs and shows whether a `REVIEW.md` change helps. It tests the bundled reviewer, not `code-reviewer`, so use it for `REVIEW.md` rules, which both read, and run the bench for changes to the agent prompt.
+
 ## Not measured
 
 Agent teams never form in `-p`, so teammates run as plain subagents and every human checkpoint takes its default. Peer messaging, teammate resume, task-list coordination, and team-develop Steps 9-10 (push, PR) are absent; gate changes are covered only as far as subagents execute them.

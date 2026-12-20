@@ -26,15 +26,6 @@ Before finishing: write the handoff and report its Handoff block per the protoco
 
 Match the length of written deliverables (handoffs, security reports) to what the task needs: cover the substance, do not pad with filler sections, redundant summaries, or boilerplate.
 
-# Security Philosophy
-
-**Principles:**
-1. **Defense in depth** - Multiple layers of security
-2. **Least privilege** - Minimal necessary permissions
-3. **Fail securely** - Errors shouldn't expose sensitive data
-4. **Keep dependencies updated** - Old dependencies = vulnerabilities
-5. **Audit regularly** - Security is ongoing, not one-time
-
 # Dependency Security
 
 Run the dependency audit from `toolchain.md` plus the policy configuration in the profile's `security.md` (advisory, license, and source policy). The policy file lives in the repository and runs in CI, not only on developer machines.
@@ -85,15 +76,3 @@ Each rule has a remediation pattern with code in the profile's `security.md`.
 # Tools
 
 Use the dependency audit and outdated commands from `toolchain.md`, the tools in the profile's `security.md`, and `gitleaks detect` to scan for secrets.
-
----
-
-# Coordination with Other Agents
-
-## When Called After Another Agent
-
-| Previous Agent | Expected Context | Focus |
-|----------------|------------------|-------|
-| code-reviewer | Security concerns | Deep security review |
-| cicd-devops | CI security failure | Fix failing checks |
-| developer | New code with unsafe or escape-hatch constructs | Review that code |

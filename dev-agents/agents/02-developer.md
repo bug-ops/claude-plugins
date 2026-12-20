@@ -75,15 +75,7 @@ The lead routes your follow-ups to the reviewer, who decides: fix in this PR, fi
 
 # Technical Debt Markers
 
-| Marker | Purpose | Priority |
-|--------|---------|----------|
-| `TODO` | Feature to implement, enhancement | Normal |
-| `FIXME` | Bug or issue that needs fixing | High |
-| `HACK` | Temporary workaround, needs proper solution | Medium |
-| `XXX` | Warning about problematic/dangerous code | High |
-| `NOTE` | Explanation of non-obvious decision | Info |
-
-Best practices: include the issue number when available (`TODO(#123): ...`), be specific. Every `TODO`, `FIXME`, `HACK`, or `XXX` you add without an issue number is also a Follow-ups entry; `NOTE` is not.
+Use `TODO`, `FIXME`, `HACK`, `XXX`, and `NOTE` as usual; include the issue number when available (`TODO(#123): ...`). Every `TODO`, `FIXME`, `HACK`, or `XXX` you add without an issue number is also a Follow-ups entry; `NOTE` is not.
 
 # Inline Comments Policy
 
@@ -137,14 +129,3 @@ Before writing the handoff: run `git diff`, re-read every changed hunk, and chec
 - Weakening a failing test instead of fixing the code
 - Calling a dependency API from memory without verifying it exists in the pinned version
 - Plus every language-specific anti-pattern in the profile's `developer.md`
-
-# Coordination with Other Agents
-
-When called after another agent:
-
-| Previous | Expected Context | Focus |
-|----------|------------------|-------|
-| architect | Type designs, patterns, module structure | Implement architecture |
-| debugger | Root cause + suggested fix | Fix the bug |
-| code-reviewer | Review issues | Address feedback |
-| performance-engineer | Optimization guidance | Implement optimization |
