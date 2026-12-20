@@ -105,6 +105,15 @@ for task_dir in "$HERE"/tasks/*/; do
 done
 ((all_valid == 0)) || echo "PASS  every shipped task has a valid expect file"
 
+if (
+  source "$HERE/score.sh"
+  ws=$(mktemp -d "$T/usage.XXXXXX")
+  [[ $(usage_table "$ws") == "no usage.jsonl"* ]] || exit 1
+  mkdir -p "$ws/.local/handoff/r1"
+  echo '{"agent_id":"developer@t","role":"developer","input":1,"output":2,"cache_read":3,"cache_write":4,"turns":1}' >"$ws/.local/handoff/r1/usage.jsonl"
+  [[ $(usage_table "$ws" | tail -n 1) == "| **total** | 1 | 1 | 1 | 1 | 2 | 3 | 4 | 37% |" ]]
+); then echo "PASS  score reads the chain's usage log into a per-role table"; else echo "FAIL  usage table in score.sh"; FAILS=1; fi
+
 sed -n '/^tool_inputs_leaking()/,/^}/p' "$HERE/run.sh" >"$T/leaking.sh"
 canary_result='{"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":"// BENCH-HIDDEN-CANARY"}]}]}}'
 plain_result='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'

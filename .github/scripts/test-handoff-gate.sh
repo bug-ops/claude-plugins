@@ -6,7 +6,6 @@ gate=$(cd "$(dirname "$0")/../.." && pwd -P)/dev-agents/hooks/handoff-gate.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 status=0
-n=0
 
 prompt() { jq -nc --arg t "$1" '{type: "user", message: {role: "user", content: $t}}'; }
 meta() { jq -nc --arg t "$1" '{type: "user", isMeta: true, message: {role: "user", content: [{type: "text", text: $t}]}}'; }
@@ -19,7 +18,8 @@ spawn=$'You are a teammate in this session\'s agent team, role `developer`.\n\nS
 handoff=/repo/.local/handoff/2026-12-13T10-00-00-develop/2026-12-13T10-05-00-developer.md
 
 transcript() { # <lines...> -> path of a new transcript file
-  local f=$work/t$((++n)).jsonl
+  local f
+  f=$(mktemp "$work/t.XXXXXX") # a counter would not survive the command substitution the callers use
   printf '%s\n' "$@" >"$f"
   echo "$f"
 }
@@ -71,6 +71,31 @@ expect pass "Handoff dir in skill text does not make a run" dev-agents:architect
 shutdown=$(transcript "$(prompt "$spawn")" "$(say working)" \
   "$(prompt '<teammate-message teammate_id="team-lead">{"type":"shutdown_request","request_id":"r1"}</teammate-message>')")
 expect pass "shutdown turn passes" dev-agents:developer "$shutdown"
+
+handback() { jq -nc --arg m "$1" '{type: "assistant", message: {role: "assistant", content: [{type: "tool_use", id: "t2", name: "SubagentHandback", input: {message: $m}}]}}'; }
+report=$'## Handoff\n`.local/handoff/2026-12-13T10-00-00-develop/2026-12-13T10-05-00-developer.md`\nstatus: completed · follow_ups: 0\nDone.'
+handed=$(transcript "$(prompt "$spawn")" "$(tool Read /repo/src/a.rs)" "$(result)" "$(handback "$report")")
+expect block "SubagentHandback without a handoff file is sent back" dev-agents:developer "$handed"
+handed_wrote=$(transcript "$(prompt "$spawn")" "$(tool Write "$handoff")" "$(result)" "$(handback "$report")")
+expect pass "SubagentHandback after writing the handoff passes" dev-agents:developer "$handed_wrote"
+
+# Fast path: the reported handoff file exists under the payload cwd, so the transcript is not read.
+mkdir -p "$work/repo/.local/handoff/2026-12-13T10-00-00-develop"
+touch "$work/repo/.local/handoff/2026-12-13T10-00-00-develop/2026-12-13T10-05-00-developer.md"
+expect_msg() { # <block|pass> <name> <last_assistant_message> <transcript>
+  local want=$1 name=$2 out got=pass
+  out=$(jq -nc --arg m "$3" --arg t "$4" --arg c "$work/repo" \
+    '{hook_event_name: "SubagentStop", agent_type: "dev-agents:developer", agent_transcript_path: $t, cwd: $c,
+      stop_hook_active: false, last_assistant_message: $m}' | bash "$gate")
+  jq -e '.decision == "block"' <<<"$out" >/dev/null 2>&1 && got=block
+  if [[ $got == "$want" ]]; then echo "ok   $name"; else echo "FAIL $name: expected $want, got $got: $out" >&2; status=1; fi
+}
+expect_msg pass "reported handoff that exists passes without the transcript" "$report" "$handed"
+expect_msg block "reported handoff that does not exist falls back to the transcript" \
+  "${report//developer.md/missing.md}" "$handed"
+expect_msg block "a path outside .local/handoff is ignored" $'## Handoff\n`README.md`\nstatus: completed' "$handed"
+expect_msg block "a traversal path is ignored" \
+  $'## Handoff\n`.local/handoff/../../x/y.md`\nstatus: completed' "$handed"
 
 expect pass "missing transcript fails open" dev-agents:developer "$work/none.jsonl"
 broken=$(transcript "$(prompt "$spawn")" '{not json')
