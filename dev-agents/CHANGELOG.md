@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Holdout acceptance tests: the tests-first tester writes 20-30% of its tests under `.local/holdout/`; the lead runs them after the developer's handoff and before validation, and a failure goes back as a finding that names the criterion, not the test. Guard rule 5 denies the developer role `Read`, `Grep`, `Glob`, and `Bash` access to that directory, best-effort (#118).
+- `code-reviewer` and `critic` follow a project `REVIEW.md` at the repository root, the file `/code-review` already reads; `init-project` scaffolds one (#119).
+- Developer handoffs record a disposition per received finding (`fixed`, `wrong`, `intentional`, `not-worth-it`), and `bench/score.sh` counts them per source gate (#117).
+
+### Changed
+
+- Correctness findings of `code-reviewer` and `critic` name their bug class and list every location of it, so one fix round covers all of them (#117).
+- The Step 7 reviewer prompt lists the impl-critic and `/code-review` findings as already reported, so the reviewer only checks their fixes (#117).
+- From fix round 2, a bug class the reviewer reports again makes the developer reconsider the approach before patching (#117).
+
+### Fixed
+
+- `test-handoff-gate.sh` and `test-usage-log.sh` could fail at random: a hook disabled by its env switch exits before reading stdin, and the piped payload writer died of SIGPIPE under `pipefail`.
+
 ## [3.12.0] - 2026-12-20
 
 ### Added

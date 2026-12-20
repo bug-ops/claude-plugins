@@ -86,6 +86,29 @@ findings() {
   echo "$confirmed/$((total - confirmed))"
 }
 
+# dispositions <workspace>: per source gate, how the developer disposed of its findings (developer handoff
+# Dispositions section): fixed/wrong/intentional/not-worth-it, e.g. `reviewer 2/1/0/0; impl-critic 1/0/0/0`.
+dispositions() {
+  local files
+  files=$(find "$1/.local/handoff" -name "*-developer*.md" 2>/dev/null || true)
+  [[ -n $files ]] || { echo n/a; return; }
+  # shellcheck disable=SC2086
+  awk '
+    /^## / { in_d = ($0 ~ /^## Dispositions/) ; next }
+    /^\*\*Dispositions\*\*/ { in_d = 1; next }
+    /^\*\*[A-Z]/ { in_d = 0 }
+    in_d && match($0, /(impl-critic|code-review|reviewer|tester|live-tester|perf|security)/) {
+      g = substr($0, RSTART, RLENGTH)
+      if ($0 ~ /not-worth-it/) d = 4; else if ($0 ~ /intentional/) d = 3; else if ($0 ~ /[^-]wrong/) d = 2; else if ($0 ~ /fixed/) d = 1; else next
+      n[g, d]++; seen[g] = 1
+    }
+    END {
+      out = ""
+      for (g in seen) out = out (out == "" ? "" : "; ") g " " n[g,1]+0 "/" n[g,2]+0 "/" n[g,3]+0 "/" n[g,4]+0
+      print (out == "" ? "none" : out)
+    }' $files
+}
+
 review_rounds() {
   local n
   n=$(find "$1/.local/handoff" -name "*-review.md" 2>/dev/null | wc -l | tr -d " ")
@@ -140,7 +163,8 @@ row() {
   if [[ $arm == chain ]]; then
     rounds=$(review_rounds "$work")
     fnd=$(findings "$task" "$work")
-    USAGE_ROWS+=("$task" "$(usage_table "$work")")
+    USAGE_ROWS+=("$task" "$(usage_table "$work")
+dispositions (fixed/wrong/intentional/not-worth-it per gate): $(dispositions "$work")")
   fi
   ref=$(git apply --numstat --allow-empty "$BENCH_DIR/tasks/$task/reference.diff" | numstat_sum)
   outcome=$(outcome_verdict "$task" "$work" "$stream")

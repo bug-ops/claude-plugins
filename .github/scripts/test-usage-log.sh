@@ -34,9 +34,9 @@ Handoff dir: $run
 Code ownership: only developer edits source."
 
 stop() { # <agent_type> <agent_id> <transcript> [env assignment]
-  jq -nc --arg a "$1" --arg id "$2" --arg t "$3" --arg c "$repo" \
-    '{hook_event_name: "SubagentStop", agent_type: $a, agent_id: $id, agent_transcript_path: $t, cwd: $c, stop_hook_active: false}' |
-    env ${4:+"$4"} bash "$hooks/usage-log.sh"
+  # a here-string, not a pipe: a hook that exits before reading stdin would SIGPIPE the writer under pipefail
+  env ${4:+"$4"} bash "$hooks/usage-log.sh" <<<"$(jq -nc --arg a "$1" --arg id "$2" --arg t "$3" --arg c "$repo" \
+    '{hook_event_name: "SubagentStop", agent_type: $a, agent_id: $id, agent_transcript_path: $t, cwd: $c, stop_hook_active: false}')"
 }
 records() { [[ -f $log ]] && wc -l <"$log" | tr -d ' ' || echo 0; }
 last() { tail -n 1 "$log" | jq -c "$1"; }

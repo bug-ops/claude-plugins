@@ -8,7 +8,7 @@ Summary: verdict + issue counts per severity + key finding. Example: `"Changes r
 
 **Review Summary** (required): overall assessment, compressed.
 
-**Issues** (if any): grouped Critical / Important / Suggestion / Nitpick — ALL findings of ALL severities, including unresolved findings consolidated from validator handoffs; low severity is never a reason to omit one. Deferred items carry their GitHub issue URL. Per issue: file:line — issue — fix. Each CRITICAL or IMPORTANT correctness finding about existing code also carries `evidence:` — a failing test or reproducer under a scratch path, or a command with its observed output; without it the finding is a Question for Authors.
+**Issues** (if any): grouped Critical / Important / Suggestion / Nitpick — ALL findings of ALL severities, including unresolved findings consolidated from validator handoffs; low severity is never a reason to omit one. Deferred items carry their GitHub issue URL. Per issue: file:line — issue — fix; a correctness issue starts with its bug class and lists every location of that class (`file:line, file:line`). Each CRITICAL or IMPORTANT correctness finding about existing code also carries `evidence:` — a failing test or reproducer under a scratch path, or a command with its observed output; without it the finding is a Question for Authors.
 
 **Questions for Authors** (if any): findings you could not back with executable evidence, as open questions.
 

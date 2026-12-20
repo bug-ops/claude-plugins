@@ -34,6 +34,10 @@
 #      `require "scope" / "name"` without a `from` clause, resolve through Reservoir, which is asked
 #      for `<scope>/<name>`. Age is the package's `createdAt`; Reservoir publishes no download
 #      counts. RESERVOIR_API_URL or RESERVOIR_API_BASE_URL in the environment skips the check.
+#   5. While <root>/.local/holdout/ exists, the developer role may not Read, Grep, or Glob inside it,
+#      nor run a Bash command that names `.local/holdout` (holdout acceptance tests stay unseen until
+#      the lead runs them). Best effort: a search from a parent directory that reaches the holdout
+#      directory without naming it is not caught.
 #
 # Rules 3 and 4 read the command through a small shell tokenizer (quotes, heredocs, `$(...)`,
 # backticks, `bash -c`, `eval`, and the `env`/`sudo`/`xargs`/... prefixes, including every wrapper
@@ -82,6 +86,10 @@ ensure_state_dir() {
 safe_id() { echo "${1//[^A-Za-z0-9_-]/_}"; }
 
 payload=$(cat)
+
+# Read, Grep, and Glob matter only to rule 5 (the developer role): skip the rest without parsing.
+re_read_tool='"tool_name"[[:space:]]*:[[:space:]]*"(Read|Grep|Glob)"'
+[[ $payload =~ $re_read_tool && $payload != *developer* ]] && exit 0
 
 if ! command -v jq >/dev/null 2>&1; then
   re_sid='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
@@ -1249,10 +1257,30 @@ tok_wanted() {
   [[ $1 =~ $re_mgr && $1 =~ $re_verb ]]
 }
 
+HOLDOUT_DENY="Holdout acceptance tests (.local/holdout/) are hidden from the developer until the lead runs them. Implement from the acceptance criteria and the visible tests."
+
+# Rule 5: the developer never reads the holdout tests.
+check_holdout_read() {
+  local p target root
+  [[ $role == developer ]] || finish
+  for p in "$(field '.tool_input.file_path // .tool_input.path')" "$(field .tool_input.pattern)" "$(field .tool_input.glob)"; do
+    [[ -n $p ]] || continue
+    [[ $p == *.local/holdout* ]] && deny "$HOLDOUT_DENY"
+  done
+  p=$(field '.tool_input.file_path // .tool_input.path')
+  [[ -n $p ]] || finish
+  target=$(canon_path "$p") || finish
+  root=$(root_for "$target")
+  [[ -d $root/.local/holdout ]] || finish
+  if [[ $target == "$root/.local/holdout" ]] || under_root "$target" "$root" /.local/holdout; then deny "$HOLDOUT_DENY"; fi
+  finish
+}
+
 check_bash() {
   local cmd s
   cmd=$(field .tool_input.command)
   [[ -n $cmd ]] || finish
+  [[ $role == developer && $cmd == *.local/holdout* ]] && deny "$HOLDOUT_DENY"
   tok_wanted "$cmd" || finish
   if ((${#cmd} > MAX_TOKENIZE_BYTES)); then
     warn_unchecked "is larger than $MAX_TOKENIZE_BYTES bytes"
@@ -1267,5 +1295,6 @@ check_bash() {
 case $tool in
   Edit | Write | NotebookEdit) check_file_edit ;;
   Bash) check_bash ;;
+  Read | Grep | Glob) check_holdout_read ;;
 esac
 exit 0

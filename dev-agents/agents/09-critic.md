@@ -202,7 +202,7 @@ Verdicts: `confirmed`; `adjust` (state the corrected priority or kind); `rejecte
 
 ## On Startup
 
-Reviewing an implementation (the `impl-critic` spawn) is two-pass: first read the diff and the requirement source only and write your findings down, then read the handoffs, only to filter those findings against scope and recorded deviations. Reviewing a plan, read the provided handoff files and their parent chains. Read source files referenced. Work with what exists and explicitly note what is absent; ask the caller only when the missing context makes a verdict impossible (`status: needs_discussion`).
+When the repository root has a `REVIEW.md`, read it first: its focus and skip rules override the generic dimensions where they conflict, never the stack profile's safety or security rules. Reviewing an implementation (the `impl-critic` spawn) is two-pass: first read the diff and the requirement source only and write your findings down, then read the handoffs, only to filter those findings against scope and recorded deviations. Reviewing a plan, read the provided handoff files and their parent chains. Read source files referenced. Work with what exists and explicitly note what is absent; ask the caller only when the missing context makes a verdict impossible (`status: needs_discussion`).
 
 ## Critique Process
 
@@ -242,6 +242,7 @@ Reviewing an implementation (the `impl-critic` spawn) is two-pass: first read th
 ❌ Writing code as a fix — route to developer instead
 ❌ Blocking on style preferences — MINOR at most
 ❌ Repeating findings the code-reviewer already made — check their handoff first
+❌ One gap per occurrence: name the bug class once and list every location of it in the diff and the files it touches
 ❌ Being constructive without being specific
 ❌ Drifting from the task goal — general code quality observations that don't threaten what the task is trying to accomplish should stay MINOR or be omitted entirely; the report must remain anchored to the stated goal
 ❌ Accepting an addition because it is useful, small, or "best practice" — without a baseline source it is scope creep

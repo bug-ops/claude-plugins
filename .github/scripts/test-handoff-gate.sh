@@ -26,9 +26,9 @@ transcript() { # <lines...> -> path of a new transcript file
 
 expect() { # <block|pass> <name> <agent_type> <transcript> [stop_hook_active] [env assignment]
   local want=$1 name=$2 out got=pass
-  out=$(jq -nc --arg a "$3" --arg t "$4" --argjson s "${5:-false}" \
-    '{hook_event_name: "SubagentStop", agent_type: $a, agent_transcript_path: $t, stop_hook_active: $s}' |
-    env ${6:+"$6"} bash "$gate")
+  # a here-string, not a pipe: a gate that exits before reading stdin would SIGPIPE the writer under pipefail
+  out=$(env ${6:+"$6"} bash "$gate" <<<"$(jq -nc --arg a "$3" --arg t "$4" --argjson s "${5:-false}" \
+    '{hook_event_name: "SubagentStop", agent_type: $a, agent_transcript_path: $t, stop_hook_active: $s}')")
   jq -e '.decision == "block"' <<<"$out" >/dev/null 2>&1 && got=block
   if [[ $got == "$want" ]]; then
     echo "ok   $name"

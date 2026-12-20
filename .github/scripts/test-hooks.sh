@@ -139,6 +139,26 @@ expect allow "D4 same agent_id with another session_id fails open" \
 expect allow "D4 member of a different team is not resolved" \
   "$(payload Edit "$(file_in "$repo/src/a.rs")" "$repo" "" critic-2@t2 sess-1)"
 
+# Rule 5: holdout acceptance tests are hidden from the developer
+mkdir -p "$repo/.local/holdout/tests"
+touch "$repo/.local/holdout/tests/h.rs"
+expect deny "rule 5 developer Read of a holdout test" \
+  "$(payload Read "$(file_in "$repo/.local/holdout/tests/h.rs")" "$repo" dev-agents:developer)"
+expect deny "rule 5 traversal into the holdout dir" \
+  "$(payload Read "$(file_in "$repo/.local/../.local/holdout/tests/h.rs")" "$repo" developer)"
+expect deny "rule 5 developer Grep inside the holdout dir" \
+  "$(payload Grep "$(jq -nc --arg p "$repo/.local/holdout" '{pattern: "fn", path: $p}')" "$repo" dev-agents:developer)"
+expect deny "rule 5 developer Glob naming the holdout dir" \
+  "$(payload Glob "$(jq -nc '{pattern: ".local/holdout/**/*.rs"}')" "$repo" dev-agents:developer)"
+expect deny "rule 5 developer Bash naming the holdout dir" \
+  "$(payload Bash "$(cmd_in 'cat .local/holdout/tests/h.rs')" "$repo" dev-agents:developer)"
+expect allow "rule 5 tester may read the holdout tests" \
+  "$(payload Read "$(file_in "$repo/.local/holdout/tests/h.rs")" "$repo" dev-agents:testing-engineer)"
+expect allow "rule 5 main session may read the holdout tests" \
+  "$(payload Read "$(file_in "$repo/.local/holdout/tests/h.rs")" "$repo")"
+expect allow "rule 5 developer Read of a visible test" \
+  "$(payload Read "$(file_in "$repo/tests/t.rs")" "$repo" dev-agents:developer)"
+
 # Rule 3: git commit and push
 expect deny "rule 3 developer git commit" \
   "$(payload Bash "$(cmd_in 'git add -A && git commit -m x')" "$repo" dev-agents:developer)"
