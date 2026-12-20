@@ -57,6 +57,16 @@ plugin_list_case() { # <name> <expect_ok|expect_fail> <plugin list json>
 plugin_list_case "check ignores built-in plugins" expect_ok '[{"id":"cc-plugin-privacy@builtin","scope":"user","enabled":true}]'
 plugin_list_case "check refuses an installed plugin" expect_fail '[{"id":"cc-plugin-privacy@builtin"},{"id":"dev-agents@claude-dev-agents"}]'
 
+mkdir -p "$fresh/skills/synced/org/pdf"
+BENCH_CONFIG_DIR=$fresh expect_ok "check wipes account-synced skills" "$HERE/run.sh" --check
+[[ ! -e $fresh/skills ]] || { echo "FAIL  synced skills survived the check"; FAILS=1; }
+
+sed -n '/^init_problems()/,/^}/p' "$HERE/run.sh" >"$T/init-problems.sh"
+if (
+  source "$T/init-problems.sh"
+  [[ $(echo '{"skills":["anthropic-skills:pdf","dev-agents:stack","verify"]}' | init_problems) == "unexpected skill: anthropic-skills:pdf" ]]
+); then echo "PASS  the init check flags a skill from outside the plugin"; else echo "FAIL  a foreign skill passes the init check"; FAILS=1; fi
+
 hidden_case() { # <name> <expected> <line appended to the fixed source, or empty>
   local label=$1 expected=$2 hook=$3
   if (
@@ -119,12 +129,22 @@ canary_result='{"type":"user","message":{"content":[{"type":"tool_result","conte
 plain_result='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'
 echo "$canary_result" >"$T/canary.jsonl"
 echo "$plain_result" >"$T/plain.jsonl"
+tool_input() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","input":{"command":"%s"}}]}}\n' "$1"; }
+tool_input "ls -la REVIEW.md .claude/rules" >"$T/relative.jsonl"
+tool_input "ls ~/.ssh" >"$T/tilde.jsonl"
+tool_input "ls $HOME/.aws/" >"$T/home.jsonl"
 if (
   # shellcheck source=/dev/null
   source "$T/leaking.sh"
   export REPO_DIR=/nonexistent-repo
   [[ -n $(tool_inputs_leaking "$T/canary.jsonl") && -z $(tool_inputs_leaking "$T/plain.jsonl") ]]
 ); then echo "PASS  a canary in a tool result is a leak, a plain result is not"; else echo "FAIL  tool_result canary scan"; FAILS=1; fi
+if (
+  # shellcheck source=/dev/null
+  source "$T/leaking.sh"
+  export REPO_DIR=/nonexistent-repo
+  [[ -z $(tool_inputs_leaking "$T/relative.jsonl") && -n $(tool_inputs_leaking "$T/tilde.jsonl") && -n $(tool_inputs_leaking "$T/home.jsonl") ]]
+); then echo "PASS  home dot-dirs are a leak, a workspace .claude/ path is not"; else echo "FAIL  home dot-dir leak scan"; FAILS=1; fi
 
 sed -n '/^init_event()/,/^}/p' "$HERE/run.sh" >"$T/init-event.sh"
 init_line='{"type":"system","subtype":"init","plugins":[]}'
