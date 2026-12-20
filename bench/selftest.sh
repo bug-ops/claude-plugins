@@ -129,12 +129,22 @@ canary_result='{"type":"user","message":{"content":[{"type":"tool_result","conte
 plain_result='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'
 echo "$canary_result" >"$T/canary.jsonl"
 echo "$plain_result" >"$T/plain.jsonl"
+tool_input() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","input":{"command":"%s"}}]}}\n' "$1"; }
+tool_input "ls -la REVIEW.md .claude/rules" >"$T/relative.jsonl"
+tool_input "ls ~/.ssh" >"$T/tilde.jsonl"
+tool_input "ls $HOME/.aws/" >"$T/home.jsonl"
 if (
   # shellcheck source=/dev/null
   source "$T/leaking.sh"
   export REPO_DIR=/nonexistent-repo
   [[ -n $(tool_inputs_leaking "$T/canary.jsonl") && -z $(tool_inputs_leaking "$T/plain.jsonl") ]]
 ); then echo "PASS  a canary in a tool result is a leak, a plain result is not"; else echo "FAIL  tool_result canary scan"; FAILS=1; fi
+if (
+  # shellcheck source=/dev/null
+  source "$T/leaking.sh"
+  export REPO_DIR=/nonexistent-repo
+  [[ -z $(tool_inputs_leaking "$T/relative.jsonl") && -n $(tool_inputs_leaking "$T/tilde.jsonl") && -n $(tool_inputs_leaking "$T/home.jsonl") ]]
+); then echo "PASS  home dot-dirs are a leak, a workspace .claude/ path is not"; else echo "FAIL  home dot-dir leak scan"; FAILS=1; fi
 
 sed -n '/^init_event()/,/^}/p' "$HERE/run.sh" >"$T/init-event.sh"
 init_line='{"type":"system","subtype":"init","plugins":[]}'
