@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `bench`: the chain preamble requires every stage of the chosen chain and one command per Bash call, `score.sh` marks chain runs `full` or `partial` and lists the spawned roles, runs hung after their final result are stopped, other sessions' agent-memory writes mark a cell suspect instead of aborting, the allowlist gains cargo check commands, and npm's package dir is readable in the sandbox.
+- `bench`: the chain preamble requires every stage of the chosen chain and one command per Bash call, `score.sh` marks chain runs `full` or `partial` and lists the spawned roles, runs hung after their final result are stopped, other sessions' agent-memory writes mark a cell suspect instead of aborting, the allowlist gains cargo check commands, and npm's package dir is readable in the sandbox. (#141)
 
 ## [3.16.0] - 2026-12-20
 
