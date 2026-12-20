@@ -10,6 +10,12 @@
 # passes. A prompt is a user entry that is not `isMeta` or `isCompactSummary` and carries no
 # `tool_result`.
 #
+# Fast path: when `last_assistant_message` holds the protocol's `## Handoff` block and the file it
+# names (a `.local/handoff/<run>/<id>.md` path, relative to the payload `cwd` or absolute) exists,
+# the gate passes without parsing the transcript. On Claude Code 2.1.353+ that field also holds the
+# report of an agent that hands back through `SubagentHandback`, and only from 2.1.353 can a
+# SubagentStop hook block such an agent; on older versions the gate cannot send it back.
+#
 # Fails open: no jq, an agent that is not a dev-agents role, the second stop of a turn
 # (`stop_hook_active`), a transcript that is missing or unreadable, or
 # DEV_AGENTS_HANDOFF_GATE=0.
@@ -26,6 +32,13 @@ field() { jq -r "$1 // empty" <<<"$payload" 2>/dev/null; }
 [[ $(field .stop_hook_active) == true ]] && exit 0
 role=$(normalize_role "$(field .agent_type)")
 [[ -n $role ]] || exit 0
+
+handoff=$(field .last_assistant_message | sed -n '/^## Handoff[[:space:]]*$/,$p' | sed -n 's/^`\([^`]*\)`[[:space:]]*$/\1/p' | head -n 1)
+if [[ $handoff =~ (^|/)\.local/handoff/[^/]+/[^/]+\.md$ && $handoff != *..* ]]; then
+  [[ $handoff == /* ]] || handoff=$(field .cwd)/$handoff
+  [[ -f $handoff ]] && exit 0
+fi
+
 transcript=$(field .agent_transcript_path)
 [[ -n $transcript && -f $transcript && -r $transcript ]] || exit 0
 

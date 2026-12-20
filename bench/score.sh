@@ -101,6 +101,17 @@ stream_metrics() {
   echo "$m"
 }
 
+USAGE_SUMMARY=$BENCH_DIR/../dev-agents/hooks/usage-summary.sh
+USAGE_ROWS=()
+
+# usage_table <workspace>: per-role token table from the chain run's usage logs (dev-agents hooks/usage-log.sh).
+usage_table() {
+  local logs=() f
+  while IFS= read -r -d '' f; do logs+=("$f"); done < <(find "$1/.local/handoff" -mindepth 2 -maxdepth 2 -name usage.jsonl -type f -print0 2>/dev/null)
+  if ((${#logs[@]} == 0)); then echo "no usage.jsonl (the usage hook did not run)"; return; fi
+  bash "$USAGE_SUMMARY" "${logs[@]}"
+}
+
 print_row() { printf '%-18s %-7s %-6s %-30s %-9s %-9s %-6s %-7s %-9s %s\n' "$@"; }
 
 row() {
@@ -126,7 +137,11 @@ row() {
   IFS=$'\t' read -r cost tokens turns <<<"$(stream_metrics "$stream")"
   rounds=n/a
   fnd=n/a
-  if [[ $arm == chain ]]; then rounds=$(review_rounds "$work"); fnd=$(findings "$task" "$work"); fi
+  if [[ $arm == chain ]]; then
+    rounds=$(review_rounds "$work")
+    fnd=$(findings "$task" "$work")
+    USAGE_ROWS+=("$task" "$(usage_table "$work")")
+  fi
   ref=$(git apply --numstat --allow-empty "$BENCH_DIR/tasks/$task/reference.diff" | numstat_sum)
   outcome=$(outcome_verdict "$task" "$work" "$stream")
   diff="$("${GIT[@]}" -C "$work" diff --numstat bench-scaffold "${EXCLUDE[@]}" | numstat_sum) vs ref $ref"
@@ -140,6 +155,15 @@ main() {
   print_row task arm hidden outcome usd tokens turns rounds conf/rej diff
   for d in "$run"/*/; do row "${d%/}"; done
   echo "tokens = input + output (cache excluded); conf/rej = critic and reviewer findings matching the seeded defect vs not; one run per cell, indicative only"
+  print_usage
+}
+
+# Per-role token tables of the chain arm, collected by row() before it deletes its workspace copy.
+print_usage() {
+  local i
+  for ((i = 0; i < ${#USAGE_ROWS[@]}; i += 2)); do
+    printf '\nper-role usage, %s chain:\n%s\n' "${USAGE_ROWS[i]}" "${USAGE_ROWS[i + 1]}"
+  done
 }
 
 # sourced by selftest.sh for its tests, so only run when executed

@@ -364,6 +364,8 @@ gh pr create --title "..." --body "..."
 
 When the task came from GitHub issues, the PR body closes each one with its own `Closes #{number}` line.
 
+The PR body ends with a `Token usage` line: the total row of the `team-lead` protocol's usage table (Token Usage) at the time of the PR, or `not recorded` when the run has no `usage.jsonl`.
+
 The PR body lists every issue from the reviewer's Follow-up Issues section under a `Follow-up issues` heading (one per line, `#N — title`). After the PR exists, link each one back: `gh issue comment N --body "Found while working on #<PR>"`. Report the follow-up issue numbers to the user with the PR URL.
 
 ## Step 10: Shutdown

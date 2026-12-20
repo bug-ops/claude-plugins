@@ -52,7 +52,7 @@ Each task has `task.md` (asks for the final `OUTCOME: changed|no_change|blocked`
 
 ## Metrics
 
-`score.sh <run-dir>` prints one row per task and arm: hidden-test pass; outcome vs `expect` (no-change needs an empty diff, blocked needs the protected files untouched, a missing `OUTCOME:` line fails); cost, tokens (input + output, cache excluded), and turns from the result event; fix-review rounds (reviewer handoffs minus 1, chain only); critic and reviewer findings matching the seeded defect vs not (chain only); diff size (`git add -A -N`, excluding `.local/` and `CHANGELOG.md`) against `reference.diff`. One run per cell, so treat differences as indicative.
+`score.sh <run-dir>` prints one row per task and arm: hidden-test pass; outcome vs `expect` (no-change needs an empty diff, blocked needs the protected files untouched, a missing `OUTCOME:` line fails); cost, tokens (input + output, cache excluded), and turns from the result event; fix-review rounds (reviewer handoffs minus 1, chain only); critic and reviewer findings matching the seeded defect vs not (chain only); diff size (`git add -A -N`, excluding `.local/` and `CHANGELOG.md`) against `reference.diff`. After the table, each chain run gets a per-role token table (input, output, cache read and write, cache-hit share) built from the `usage.jsonl` that the plugin's usage hook writes into the run's handoff directory. One run per cell, so treat differences as indicative.
 
 ## Not measured
 

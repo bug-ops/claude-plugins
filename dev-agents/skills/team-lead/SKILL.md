@@ -80,3 +80,13 @@ SendMessage(to: "{name}", message: {type: "shutdown_request", reason: "Task comp
 ```
 
 Wait for its `shutdown_response`. The team's shared directories are cleaned up automatically when the session ends; there is no teardown call.
+
+## 6. Token Usage
+
+The plugin's `SubagentStop` hook appends one record per teammate stop to `.local/handoff/{run-id}/usage.jsonl` (tokens since that teammate's previous stop, so resumes are not counted twice). When the run ends (after the last shutdown, or after the last handoff when the orchestrator skips shutdown), print the per-role table to the user:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/hooks/usage-summary.sh" .local/handoff/{run-id}/usage.jsonl
+```
+
+It lists per role the agents, stops, API turns, input, output, cache-read and cache-write tokens, and the cache-hit share, then the total. The log covers teammates only, not the lead. No file means the hook did not run (`DEV_AGENTS_USAGE_LOG=0`, no `jq`, or a Claude Code that fires no `SubagentStop` for teammates): say so in one line and skip the table.

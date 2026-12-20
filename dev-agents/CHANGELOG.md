@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.0] - 2026-12-20
+
+### Added
+
+- `SubagentStop` usage log (`hooks/usage-log.sh`): each stop of a dev-agents agent in an orchestrated run appends its token usage since its previous stop to `.local/handoff/{run-id}/usage.jsonl`; `DEV_AGENTS_USAGE_LOG=0` turns it off (#112).
+- `hooks/usage-summary.sh` prints a per-role table (tokens, cache-hit share, stops); the team-lead protocol prints it when a run ends, team-develop adds the total to the PR body, and `bench/score.sh` prints it for each chain run (#112).
+
+### Changed
+
+- The handoff gate passes without reading the transcript when the agent's final message names an existing handoff file (#122).
+- README states that the handoff gate blocks agents that report through `SubagentHandback` only on Claude Code 2.1.353+ (#122).
+
+### Fixed
+
+- `test-handoff-gate.sh` wrote every transcript fixture to the same file, so a later fixture could overwrite one a test still used (#122).
+
 ## [3.11.0] - 2026-12-20
 
 ### Added
