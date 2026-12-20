@@ -82,8 +82,9 @@ Discover subsystems dynamically from the project structure:
 3. Python: take the uv workspace members from `[tool.uv.workspace]` in the root `pyproject.toml` — each member is a subsystem; in a single distribution, the top-level packages under `src/` (or the import packages at the root) are
 4. Go: each module listed by `use` in `go.work` is a subsystem; in a single module, the top-level packages (the directories under `cmd/`, `internal/`, and the module root) are
 5. Luau/Lua: each Rojo project file (`*.project.json`) or Wally/pesde package is a subsystem; inside one Roblox place, the top-level `src/` folders (`server`, `client`, `shared`) are
-6. Polyglot repos: combine the lists
-7. If none yields members, treat the project as a single unit (skip subsystem grouping)
+6. Lean: each Lake package (a directory with `lakefile.toml` or `lakefile.lean`) is a subsystem; inside one package, the `lean_lib` and `lean_exe` targets, then the top-level directories under the library root, are
+7. Polyglot repos: combine the lists
+8. If none yields members, treat the project as a single unit (skip subsystem grouping)
 
 This provides the subsystem list for grouping without hardcoding project-specific names.
 

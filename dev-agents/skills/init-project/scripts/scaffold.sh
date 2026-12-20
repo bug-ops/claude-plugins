@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # backticks in single quotes are Markdown, not expansions
 # Scaffold project infrastructure for the dev-agents plugin.
-# Detects Rust, TypeScript, Python, Go, and Luau/Lua stacks, creates .local/ directories, knowledge base files,
+# Detects Rust, TypeScript, Python, Go, Luau/Lua, and Lean stacks, creates .local/ directories, knowledge base files,
 # .gitignore entries, and a project verify skill.
 # Usage: scaffold.sh [--force] [--formal]
 #   --force regenerates the verify skill; knowledge-base files under .local/testing/ are never overwritten.
@@ -124,6 +124,56 @@ go_has_main() {
   return 1
 }
 
+lean_marker() { [[ -f "$1/lakefile.toml" || -f "$1/lakefile.lean" || -f "$1/lean-toolchain" ]]; }
+
+# A Lake package one level down; a directory with trace.yaml is the lean-verify package (init-project --formal).
+lean_sub_marker() { [[ ( -f "$1/lakefile.toml" || -f "$1/lakefile.lean" ) && ! -f "$1/trace.yaml" ]]; }
+
+# Package name: top-level `name` of lakefile.toml, else the `package` declaration of lakefile.lean.
+lean_pkg_name() {
+  local toml lean
+  toml=$(in_dir "$1" lakefile.toml)
+  lean=$(in_dir "$1" lakefile.lean)
+  if [[ -f "$toml" ]]; then
+    awk '/^\[/ { exit } /^name[[:space:]]*=/ { sub(/^name[[:space:]]*=[[:space:]]*"/, ""); sub(/".*$/, ""); print; exit }' "$toml"
+  elif [[ -f "$lean" ]]; then
+    awk '/^[[:space:]]*--/ { next } { for (i = 1; i < NF; i++) if ($i == "package") { v = $(i + 1); gsub(/[«»"]/, "", v); print v; exit } }' "$lean"
+  fi
+}
+
+# Names of the `lean_exe` targets, one per line.
+lean_exe_names() {
+  local toml lean
+  toml=$(in_dir "$1" lakefile.toml)
+  lean=$(in_dir "$1" lakefile.lean)
+  if [[ -f "$toml" ]]; then
+    awk '/^\[/ { e = ($0 ~ /^\[\[lean_exe\]\]/) }
+      e && /^name[[:space:]]*=/ { sub(/^name[[:space:]]*=[[:space:]]*"/, ""); sub(/".*$/, ""); print }' "$toml"
+  elif [[ -f "$lean" ]]; then
+    awk '/^[[:space:]]*--/ { next } { for (i = 1; i < NF; i++) if ($i == "lean_exe") { v = $(i + 1); gsub(/[«»"]/, "", v); print v } }' "$lean"
+  fi
+}
+
+# Whether the package configuration (or its manifest) names Mathlib.
+lean_mathlib() {
+  local f
+  for f in lakefile.toml lakefile.lean lake-manifest.json; do
+    f=$(in_dir "$1" "$f")
+    if [[ -f "$f" ]] && grep -Eq '"mathlib"|require[[:space:]]+mathlib([[:space:]]|$)' "$f"; then return 0; fi
+  done
+  return 1
+}
+
+# Whether the package configuration sets option $2 (testDriver, lintDriver, builtinLint) or tags a driver.
+lean_config_has() {
+  local f
+  for f in lakefile.toml lakefile.lean; do
+    f=$(in_dir "$1" "$f")
+    if [[ -f "$f" ]] && grep -Eq "$2" "$f"; then return 0; fi
+  done
+  return 1
+}
+
 luau_marker() {
   local d=$1
   [[ -f "$d/default.project.json" || -f "$d/wally.toml" || -f "$d/pesde.toml" || -f "$d/.luaurc" \
@@ -137,6 +187,7 @@ TS_ROOTS=()
 PY_ROOTS=()
 GO_ROOTS=()
 LUAU_ROOTS=()
+LEAN_ROOTS=()
 
 if [[ -f Cargo.toml ]]; then
   RUST_ROOTS+=(.)
@@ -182,15 +233,25 @@ else
   done
 fi
 
+if lean_marker .; then
+  LEAN_ROOTS+=(.)
+else
+  for d in */; do
+    d=${d%/}
+    if lean_sub_marker "$d"; then LEAN_ROOTS+=("$d"); fi
+  done
+fi
+
 STACKS=""
 [[ ${#RUST_ROOTS[@]} -gt 0 ]] && STACKS="rust"
 [[ ${#TS_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }typescript"
 [[ ${#PY_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }python"
 [[ ${#GO_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }go"
 [[ ${#LUAU_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }luau"
+[[ ${#LEAN_ROOTS[@]} -gt 0 ]] && STACKS="${STACKS:+$STACKS }lean"
 
 if [[ -z "$STACKS" ]]; then
-  echo "ERROR: no Cargo.toml, package.json, tsconfig.json, Python marker (pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile), go.mod, go.work, or Luau/Lua marker (default.project.json, wally.toml, pesde.toml, .luaurc, .luarc.json, *.rockspec) found at the repository root or one level down. Run from the repository root."
+  echo "ERROR: no Cargo.toml, package.json, tsconfig.json, Python marker (pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile), go.mod, go.work, Luau/Lua marker (default.project.json, wally.toml, pesde.toml, .luaurc, .luarc.json, *.rockspec), or Lean marker (lakefile.toml, lakefile.lean, lean-toolchain) found at the repository root or one level down. Run from the repository root."
   exit 1
 fi
 
@@ -210,6 +271,7 @@ TS_ROOT=(); TS_DIR=(); TS_NAME=()
 PY_ROOT=(); PY_DIR=(); PY_NAME=()
 GO_ROOT=(); GO_DIR=(); GO_NAME=()
 LU_ROOT=(); LU_NAME=()
+LN_ROOT=(); LN_NAME=()
 
 add_rust_unit() {
   local name
@@ -350,6 +412,10 @@ for r in ${TS_ROOTS[@]+"${TS_ROOTS[@]}"}; do collect_ts "$r"; done
 for r in ${PY_ROOTS[@]+"${PY_ROOTS[@]}"}; do collect_python "$r"; done
 for r in ${GO_ROOTS[@]+"${GO_ROOTS[@]}"}; do collect_go "$r"; done
 for r in ${LUAU_ROOTS[@]+"${LUAU_ROOTS[@]}"}; do collect_luau "$r"; done
+for r in ${LEAN_ROOTS[@]+"${LEAN_ROOTS[@]}"}; do
+  n=$(lean_pkg_name "$r")
+  LN_ROOT+=("$r"); LN_NAME+=("${n:-$(dir_label "$r" .)}")
+done
 
 echo "Detected stacks: $STACKS"
 [[ ${#RS_NAME[@]} -gt 0 ]] && echo "Rust units: ${RS_NAME[*]}"
@@ -357,6 +423,7 @@ echo "Detected stacks: $STACKS"
 [[ ${#PY_NAME[@]} -gt 0 ]] && echo "Python units: ${PY_NAME[*]}"
 [[ ${#GO_NAME[@]} -gt 0 ]] && echo "Go units: ${GO_NAME[*]}"
 [[ ${#LU_NAME[@]} -gt 0 ]] && echo "Luau/Lua units: ${LU_NAME[*]}"
+[[ ${#LN_NAME[@]} -gt 0 ]] && echo "Lean units: ${LN_NAME[*]}"
 
 # --- Create directories ---
 
@@ -442,6 +509,11 @@ done
 i=0
 while [[ $i -lt ${#LU_NAME[@]} ]]; do
   if [[ "$POLYGLOT" == true ]]; then coverage_section "${LU_NAME[$i]} (luau)"; else coverage_section "${LU_NAME[$i]}"; fi
+  i=$((i + 1))
+done
+i=0
+while [[ $i -lt ${#LN_NAME[@]} ]]; do
+  if [[ "$POLYGLOT" == true ]]; then coverage_section "${LN_NAME[$i]} (lean)"; else coverage_section "${LN_NAME[$i]}"; fi
   i=$((i + 1))
 done
 } | write_if_missing ".local/testing/coverage-status.md"
@@ -1050,6 +1122,56 @@ luarocks lint *.rockspec   # when a rockspec exists"
   esac
 }
 
+# --- Verify skill: Lean section ---
+
+verify_lean() {
+  local root=$1 cdp name exes e
+  cdp=$(cd_prefix "$root")
+  name=$(lean_pkg_name "$root")
+  name=${name:-$(dir_label "$root" .)}
+  if lean_mathlib "$root"; then
+    printf '## Lean — Mathlib%s\n\n' "$(root_suffix "$root")"
+  else
+    printf '## Lean%s\n\n' "$(root_suffix "$root")"
+  fi
+  printf 'The toolchain is pinned in `lean-toolchain`; elan installs it on first use. Prefer the commands of the CI workflow (usually `leanprover/lean-action` and its inputs) when they differ.\n\n'
+
+  if lean_mathlib "$root"; then
+    printf '### Install\n\n'
+    code_block "$cdp" "lake exe cache get   # Mathlib cache: after every lake update, before building"
+  fi
+
+  printf '### Build\n\n'
+  code_block "$cdp" "lake build --wfail"
+
+  printf '### Lint\n\n'
+  if lean_config_has "$root" 'lintDriver|builtinLint|@\[lint_driver\]'; then
+    code_block "$cdp" "lake lint"
+  else
+    printf 'No lint driver and no `builtinLint` for `%s`. Add the Lakefile Baseline of the Lean stack profile (`stack/references/lean/init.md`), then put `lake lint` here.\n\n' "$name"
+  fi
+
+  printf '### Check\n\n'
+  printf 'Axiom audit: a check file under `.local/` with one `#print axioms <theorem>` line per public theorem, run with `lake lean <file>` (never `lake env lean`); each must depend on nothing beyond `propext`, `Classical.choice`, and `Quot.sound`.\n\n'
+
+  printf '### Test\n\n'
+  if lean_config_has "$root" 'testDriver|@\[test_driver\]'; then
+    code_block "$cdp" "lake test"
+  else
+    printf 'No test driver for `%s`; `lake test` fails without one. Add a test library (`testDriver`, see the Lakefile Baseline), then put `lake test` here.\n\n' "$name"
+  fi
+
+  printf '### Run\n\n'
+  exes=$(lean_exe_names "$root")
+  if [[ -n "$exes" ]]; then
+    while IFS= read -r e; do
+      [[ -n "$e" ]] && code_block "$cdp" "LEAN_ABORT_ON_PANIC=1 lake exe ${e} --help   # replace --help with the flow under verification"
+    done <<<"$exes"
+  else
+    printf 'No `lean_exe` in `%s` (library or proof development). Verify through the build, the tests, and the axiom audit.\n\n' "$name"
+  fi
+}
+
 # --- .claude/skills/verify/SKILL.md (project verify skill) ---
 
 PROJECT_NAME=""
@@ -1058,6 +1180,7 @@ if [[ -z "$PROJECT_NAME" && -f package.json ]]; then PROJECT_NAME=$(json_name pa
 if [[ -z "$PROJECT_NAME" && -f pyproject.toml ]]; then PROJECT_NAME=$(py_project_name pyproject.toml); fi
 if [[ -z "$PROJECT_NAME" && -f go.mod ]]; then PROJECT_NAME=$(go_module_name go.mod); fi
 if [[ -z "$PROJECT_NAME" && ${#LU_NAME[@]} -gt 0 && "${LU_ROOT[0]}" == "." ]]; then PROJECT_NAME=${LU_NAME[0]}; fi
+if [[ -z "$PROJECT_NAME" && ${#LN_NAME[@]} -gt 0 && "${LN_ROOT[0]}" == "." ]]; then PROJECT_NAME=${LN_NAME[0]}; fi
 PROJECT_NAME="${PROJECT_NAME:-$(basename "$PWD")}"
 
 mkdir -p .claude/skills/verify
@@ -1087,6 +1210,7 @@ for r in ${TS_ROOTS[@]+"${TS_ROOTS[@]}"}; do verify_ts "$r"; done
 for r in ${PY_ROOTS[@]+"${PY_ROOTS[@]}"}; do verify_python "$r"; done
 for r in ${GO_ROOTS[@]+"${GO_ROOTS[@]}"}; do verify_go "$r"; done
 for r in ${LUAU_ROOTS[@]+"${LUAU_ROOTS[@]}"}; do verify_luau "$r"; done
+for r in ${LEAN_ROOTS[@]+"${LEAN_ROOTS[@]}"}; do verify_lean "$r"; done
 cat <<'FOOTER'
 ## Evidence
 
@@ -1103,7 +1227,7 @@ echo "CREATED: .claude/skills/verify/SKILL.md"
 fi
 
 echo ""
-echo "Scaffold complete. Stacks: ${STACKS}. $(( ${#RS_NAME[@]} + ${#TS_NAME[@]} + ${#PY_NAME[@]} + ${#GO_NAME[@]} + ${#LU_NAME[@]} )) unit(s) detected."
+echo "Scaffold complete. Stacks: ${STACKS}. $(( ${#RS_NAME[@]} + ${#TS_NAME[@]} + ${#PY_NAME[@]} + ${#GO_NAME[@]} + ${#LU_NAME[@]} + ${#LN_NAME[@]} )) unit(s) detected."
 echo ""
 echo "Structure created:"
 echo "  .local/handoff/          — agent communication (agent-handoff)"

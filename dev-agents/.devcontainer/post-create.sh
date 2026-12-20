@@ -58,6 +58,11 @@ go install golang.org/x/tools/gopls@latest
 go install golang.org/x/vuln/cmd/govulncheck@latest
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
+# Lean stack profile tooling (elan reads each project's lean-toolchain and installs that release on first use)
+echo ""
+echo "Installing Lean tooling..."
+elan-init -y --no-modify-path --default-toolchain leanprover/lean4:v4.37.1
+
 # Verify Claude Code installation
 echo ""
 echo "Claude Code version:"
@@ -111,6 +116,7 @@ echo "  - cargo-machete, cargo-semver-checks, cargo-hack, cargo-expand, fy (fast
 echo "  - luau-lsp, lua-language-server, rokit (Luau stack profile)"
 echo "  - uv, basedpyright, ruff (Python stack profile)"
 echo "  - go, gopls, govulncheck, golangci-lint (Go stack profile)"
+echo "  - elan, lean, lake (Lean stack profile; lake serve is the language server)"
 echo ""
 echo "Claude Code:"
 echo "  - Version: $(claude --version 2>/dev/null || echo 'Not available')"
@@ -121,7 +127,7 @@ echo "dev-agents Plugin:"
 echo "  - Location: $WORKSPACE"
 echo "  - Agents directory: ./agents/"
 echo "  - Manifest: ./.claude-plugin/plugin.json"
-echo "  - Available agents: 15 (stack profiles: rust, typescript, python, go, luau)"
+echo "  - Available agents: 15 (stack profiles: rust, typescript, python, go, luau, lean)"
 echo ""
 echo "Quick start:"
 echo "  1. Start Claude Code: claude"

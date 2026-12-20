@@ -52,7 +52,7 @@ EOF
 
 extra_env=()
 py_unset=(-u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL -u PIP_CONFIG_FILE -u UV_INDEX -u UV_DEFAULT_INDEX -u UV_INDEX_URL -u UV_EXTRA_INDEX_URL -u UV_CONFIG_FILE -u XDG_CONFIG_HOME -u VIRTUAL_ENV)
-go_unset=(-u GOPROXY -u GOPRIVATE -u GONOPROXY -u GONOSUMDB -u GOENV)
+go_unset=(-u GOPROXY -u GOPRIVATE -u GONOPROXY -u GONOSUMDB -u GOENV -u RESERVOIR_API_URL -u RESERVOIR_API_BASE_URL)
 
 run() {
   env -u CARGO_HOME -u NPM_CONFIG_USERCONFIG "${py_unset[@]}" "${go_unset[@]}" "${extra_env[@]+"${extra_env[@]}"}" PATH="$work/bin:$PATH" HOME="$work/home" TMPDIR="$work/tmp" CLAUDE_CONFIG_DIR="$work/config" CLAUDE_PROJECT_DIR=/nonexistent \
@@ -392,6 +392,20 @@ expect_warning no "M5 go.mod module, replace, exclude, and retract lines are not
 extra_env=(GOPRIVATE=example.com)
 expect_warning no "M5 go.mod require of a GOPRIVATE module is not looked up" \
   "$(manifest go.mod $'module example.com/app\n\nrequire example.com/zzz-missing-mod v1.0.0\n')"
+extra_env=()
+expect_warning yes "M5 lakefile.toml Reservoir require of a missing package warns" \
+  "$(manifest lakefile.toml $'name = "app"\n\n[[require]]\nname = "zzz-missing-lean"\nscope = "zzz-owner"\nrev = "v4.37.1"\n')" "zzz-owner/zzz-missing-lean"
+expect_warning yes "M5 lakefile.toml edit inside a require block warns" \
+  "$(payload Edit "$(jq -nc --arg p "$repo/lakefile.toml" '{file_path: $p, old_string: "rev = \"v1\"", new_string: "name = \"zzz-missing-lean\"\nscope = \"zzz-owner\"\nrev = \"v1\""}')" "$repo")"
+expect_warning no "M5 lakefile.toml package name, path, git, and unscoped requires are not looked up" \
+  "$(manifest lakefile.toml $'name = "zzz-missing-app"\n\n[[require]]\nname = "zzz-missing-a"\npath = "../a"\n\n[[require]]\nname = "zzz-missing-b"\nscope = "zzz-owner"\ngit = "https://example.invalid/b"\n\n[[require]]\nname = "zzz-missing-c"\n\n[[lean_lib]]\nname = "zzz-missing-lib"\n')"
+expect_warning yes "M5 lakefile.lean scoped require warns" \
+  "$(manifest lakefile.lean $'import Lake\nopen Lake DSL\n\nrequire "zzz-owner" / "zzz-missing-lean" @ git "v4.37.1"\n\npackage app\n')"
+expect_warning no "M5 lakefile.lean require from git, unscoped, or commented out is not looked up" \
+  "$(manifest lakefile.lean $'import Lake\nopen Lake DSL\n-- require "zzz-owner" / "zzz-missing-x"\nrequire "zzz-owner" / "zzz-missing-y"\n  @ git "main"\n  from git "https://example.invalid/y"\nrequire zzz-missing-z from git "https://example.invalid/z"\n\npackage app\n')"
+extra_env=(RESERVOIR_API_URL=https://reservoir.example.invalid/api/v1)
+expect_warning no "M5 lakefile with a custom Reservoir API is not looked up" \
+  "$(manifest lakefile.toml $'[[require]]\nname = "zzz-missing-lean"\nscope = "zzz-owner"\n')"
 extra_env=()
 
 exit "$status"

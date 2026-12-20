@@ -70,6 +70,13 @@ These defaults are the ones `/dev-agents:solve-issue` uses without this file; ch
   lune run <test-runner-script>   # engine-independent tests; replace with the project's runner
   rojo build default.project.json -o build.rbxl
   ```
+  ```bash
+  # Lean (lake exe cache get first in Mathlib mode; drop test or lint when lake check-test / lake check-lint find no driver)
+  lake build --wfail
+  lake test
+  lake lint
+  lake shake   # module-system packages only
+  ```
 - Update `CHANGELOG.md` (`[Unreleased]` section if no version assigned)
 
 <!-- Add project-specific gates below: -->

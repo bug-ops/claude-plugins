@@ -125,7 +125,7 @@ The event goes into the same commit as the statements. No agent runs `approve` o
 ## 8. Working Loop
 
 1. Read [lean-pitfalls](references/lean-pitfalls.md) before writing Lean; the toolchain is pinned in `formal/lean-toolchain`, and you never change it in a feature task.
-2. Edit, then `lake build` in `formal/` (or `lake env lean <file>` for one file); read the first error, fix it, repeat. `#check name` before using a library lemma: a name you remember may not exist in this release.
+2. Edit, then `lake build` in `formal/` (or `lake lean <file>` for one file — not `lake env lean`, which drops the lakefile options); read the first error, fix it, repeat. `#check name` before using a library lemma: a name you remember may not exist in this release.
 3. Run `check-gate.sh --allow-unapproved --level L1` before you report statements; report the gate output, not your reading of it.
 4. Hand off with the events you recorded and the open `sorry` count per requirement.
 

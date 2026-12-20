@@ -1,6 +1,6 @@
 ---
 name: init-project
-description: "Initialize a Rust, TypeScript, Python, Go, Luau/Lua, or polyglot project for the dev-agents plugin: scaffold .local/ working directories, .claude/rules/ project rules, testing knowledge base, a project verify skill, and .gitignore entries. Run once when starting a new project."
+description: "Initialize a Rust, TypeScript, Python, Go, Luau/Lua, Lean 4, or polyglot project for the dev-agents plugin: scaffold .local/ working directories, .claude/rules/ project rules, testing knowledge base, a project verify skill, and .gitignore entries. Run once when starting a new project."
 argument-hint: "[--force] [--formal]"
 disable-model-invocation: true
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" *), Bash(bash "${CLAUDE_SKILL_DIR}/scripts/scaffold-formal.sh" *)
@@ -8,7 +8,7 @@ allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" *), Bash(bash
 
 # Initialize Project for dev-agents
 
-Scaffold all directories, project rules, and knowledge base files required by the `dev-agents` plugin — agent handoffs, testing infrastructure, branching conventions, and a project `verify` skill. Works for Rust (`Cargo.toml`), TypeScript/JavaScript (`package.json`, `tsconfig.json`), Python (`pyproject.toml`, `setup.py`, `requirements.txt`, `Pipfile`), Go (`go.mod`, `go.work`), Luau/Lua (Rojo, Wally, pesde, rockspec), and polyglot repositories.
+Scaffold all directories, project rules, and knowledge base files required by the `dev-agents` plugin — agent handoffs, testing infrastructure, branching conventions, and a project `verify` skill. Works for Rust (`Cargo.toml`), TypeScript/JavaScript (`package.json`, `tsconfig.json`), Python (`pyproject.toml`, `setup.py`, `requirements.txt`, `Pipfile`), Go (`go.mod`, `go.work`), Luau/Lua (Rojo, Wally, pesde, rockspec), Lean 4 (`lakefile.toml`, `lakefile.lean`, `lean-toolchain`), and polyglot repositories.
 
 **Argument**: `$ARGUMENTS` — pass `--force` to regenerate the verify skill and the `.claude/rules/` files. Knowledge-base files under `.local/testing/` (coverage status, regressions, process notes, playbooks) are never overwritten. Pass `--formal` to also create the Lean package for formal verification (step 2.5); without it nothing formal is created.
 
@@ -16,7 +16,7 @@ Scaffold all directories, project rules, and knowledge base files required by th
 
 **1. Pre-flight checks**
 
-- Stack detection is the script's job: it stops with an error when no Rust, TypeScript, Python, Go, or Luau/Lua marker exists at the root or one level down
+- Stack detection is the script's job: it stops with an error when no Rust, TypeScript, Python, Go, Luau/Lua, or Lean 4 marker exists at the root or one level down
 - An existing `.local/` is fine: the script creates only what is missing (directories, knowledge-base files, `.gitignore` entries, verify skill)
 
 **2. Run scaffold script**
@@ -25,7 +25,7 @@ Scaffold all directories, project rules, and knowledge base files required by th
 bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" $ARGUMENTS
 ```
 
-The script detects the stacks (`Detected stacks: ...` line), enumerates units — workspace crates for Rust; workspace packages for TypeScript from `pnpm-workspace.yaml` or the `workspaces` field, else the single package; uv workspace members for Python, else the single distribution; `go.work` `use` modules for Go, else the root module; one unit per Luau/Lua root (Wally/pesde package, rockspec, or Rojo project) — and creates all directories, knowledge base files, the `.gitignore` entries (`.local/`, `.claude/agent-memory-local/`), and `.claude/skills/verify/SKILL.md` (only when absent; `--force` regenerates it, discarding local edits). `coverage-status.md` gets one section per unit; the verify skill gets build, type-check, vet, lint, format, test, and run commands per stack.
+The script detects the stacks (`Detected stacks: ...` line), enumerates units — workspace crates for Rust; workspace packages for TypeScript from `pnpm-workspace.yaml` or the `workspaces` field, else the single package; uv workspace members for Python, else the single distribution; `go.work` `use` modules for Go, else the root module; one unit per Luau/Lua root (Wally/pesde package, rockspec, or Rojo project); one unit per Lake package for Lean (the `lean-verify` `formal/` package excluded) — and creates all directories, knowledge base files, the `.gitignore` entries (`.local/`, `.claude/agent-memory-local/`), and `.claude/skills/verify/SKILL.md` (only when absent; `--force` regenerates it, discarding local edits). `coverage-status.md` gets one section per unit; the verify skill gets build, type-check, vet, lint, format, test, and run commands per stack.
 
 **2.5. Formal verification (only with `--formal`)**
 
@@ -37,7 +37,7 @@ It creates `formal/` from the `lean-verify` templates (pinned `lean-toolchain`, 
 
 **3. Apply the stack profiles**
 
-For every detected stack, Read `${CLAUDE_PLUGIN_ROOT}/skills/stack/references/<profile>/init.md` (`rust`, `typescript`, `python`, `go`, `luau`) and `toolchain.md` next to it. Use them to review the generated files: correct the verify skill's run commands, unit names, package manager, and type checker where the scaffold guessed wrong, and add logical subsystems to `coverage-status.md`.
+For every detected stack, Read `${CLAUDE_PLUGIN_ROOT}/skills/stack/references/<profile>/init.md` (`rust`, `typescript`, `python`, `go`, `luau`, `lean`) and `toolchain.md` next to it. Use them to review the generated files: correct the verify skill's run commands, unit names, package manager, and type checker where the scaffold guessed wrong, and add logical subsystems to `coverage-status.md`.
 
 For every profile whose `init.md` has a `## Lint Baseline` section, audit the project against it and keep each gap as an unchecked item for the step 5 summary. Never edit manifests or lint configs.
 

@@ -29,6 +29,11 @@
 #      GOENV file (`go env -w`); `go` itself is not run. GOPROXY other than proxy.golang.org (with
 #      an optional `,direct`) skips the check, and so does a path matching a GOPRIVATE, GONOPROXY,
 #      or GONOSUMDB pattern.
+#      Lean: Lake has no add command, so only hand-edited `lakefile.toml` and `lakefile.lean` are
+#      checked (warnings): a `[[require]]` table with `scope` and `name` and no `git` or `path`, and a
+#      `require "scope" / "name"` without a `from` clause, resolve through Reservoir, which is asked
+#      for `<scope>/<name>`. Age is the package's `createdAt`; Reservoir publishes no download
+#      counts. RESERVOIR_API_URL or RESERVOIR_API_BASE_URL in the environment skips the check.
 #
 # Rules 3 and 4 read the command through a small shell tokenizer (quotes, heredocs, `$(...)`,
 # backticks, `bash -c`, `eval`, and the `env`/`sudo`/`xargs`/... prefixes, including every wrapper
@@ -261,6 +266,7 @@ valid_name() {
     wally | pesde) [[ $2 =~ ^[a-z0-9_-]+/[a-z0-9_-]+$ ]] ;;
     pypi) [[ $2 =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$ && $2 != *.whl && $2 != *.zip && $2 != *.tar.gz && $2 != *.tar.bz2 && $2 != *.egg ]] ;;
     go) [[ $2 =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/[A-Za-z0-9._~+-]+)*$ && $2 != *..* && ( $2 == */* || $2 != *.go ) ]] ;;
+    reservoir) [[ $2 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $2 != *..* ]] ;;
     *) return 1 ;;
   esac
 }
@@ -276,7 +282,43 @@ manifest_registry() {
     pesde.toml) echo pesde ;;
     pyproject.toml | requirements*.txt | requirements*.in) echo pypi ;;
     go.mod) echo go ;;
+    lakefile.toml | lakefile.lean) echo reservoir ;;
   esac
+}
+
+# Prints `scope/name` for each Reservoir dependency in Lake configuration text on stdin.
+# TOML text before any table header counts as a [[require]] body (an Edit inside one block).
+lake_toml_requires() {
+  awk 'function flush() { if (req && name != "" && scope != "" && !src) print scope "/" name; name = ""; scope = ""; src = 0 }
+    function val(l) { sub(/^[^=]*=[[:space:]]*"/, "", l); sub(/".*$/, "", l); return l }
+    BEGIN { req = 1 }
+    /^[[:space:]]*\[/ { flush(); req = ($0 ~ /^[[:space:]]*\[\[require\]\][[:space:]]*(#.*)?$/); next }
+    req && /^[[:space:]]*name[[:space:]]*=[[:space:]]*"/ { name = val($0) }
+    req && /^[[:space:]]*scope[[:space:]]*=[[:space:]]*"/ { scope = val($0) }
+    req && /^[[:space:]]*(git|path)[[:space:]]*=/ { src = 1 }
+    END { flush() }'
+}
+
+lake_lean_requires() {
+  awk 'function out() { if (p != "") print p; p = "" }
+    /^[[:space:]]*--/ || /^[[:space:]]*$/ || /^[[:space:]]*@/ { next }
+    /^[[:space:]]*from[[:space:]]/ { p = ""; next }
+    /^[[:space:]]*require[[:space:]]+"[^"]+"[[:space:]]*\/[[:space:]]*"?[A-Za-z0-9_.-]+"?/ {
+      out()
+      l = $0
+      sub(/^[[:space:]]*require[[:space:]]+"/, "", l)
+      scope = l; sub(/".*$/, "", scope)
+      sub(/^[^"]*"[[:space:]]*\/[[:space:]]*"?/, "", l)
+      name = l; sub(/[^A-Za-z0-9_.-].*$/, "", name)
+      if ($0 !~ /[[:space:]]from[[:space:]]/) p = scope "/" name
+      next
+    }
+    { out() }
+    END { out() }'
+}
+
+lake_requires() {
+  if [[ $1 == lakefile.toml ]]; then lake_toml_requires; else lake_lean_requires; fi
 }
 
 # go.mod: the opening line of a block, a require line (bare inside a require block), a tool line.
@@ -313,6 +355,21 @@ warn_manifest_edit() {
   [[ -z $old && -f $target ]] && old=$(<"$target")
   new=$(field '.tool_input.new_string // .tool_input.content')
   [[ $kind == pypi ]] && grep -qE '^[[:space:]]*(-i|-f|--index-url|--extra-index-url|--find-links|--no-index)([[:space:]=]|$)' <<<"$new" && return 0
+  if [[ $kind == reservoir ]]; then
+    names=$(lake_requires "$base" <<<"$old")
+    while IFS= read -r name; do
+      [[ -n $name ]] || continue
+      grep -qixF -- "$name" <<<"$names" && continue
+      valid_name reservoir "$name" || continue
+      checked=$((checked + 1))
+      ((checked > MAX_DEP_CHECKS)) && break
+      registry_lookup reservoir "$name"
+      if [[ $REG_STATUS == missing ]]; then
+        warnings+="Dependency '$name' added to $base was not found on Reservoir; verify the scope and name before keeping it. "
+      fi
+    done < <(lake_requires "$base" <<<"$new" | sort -fu)
+    return 0
+  fi
   while IFS= read -r line; do
     if [[ $kind == pypi ]]; then
       names=$(pypi_manifest_names "$base" "$line")
@@ -383,6 +440,7 @@ registry_lookup() {
     wally) url="https://api.wally.run/v1/package-metadata/$name" ;;
     pesde) url="https://registry.pesde.dev/v0/packages/${name//\//%2F}/latest/any" ;;
     pypi) url="https://pypi.org/pypi/$(pypi_normalize "$name")/json" ;;
+    reservoir) url="https://reservoir.lean-lang.org/api/v1/packages/$name" ;;
     *) return 0 ;;
   esac
   http_get "$url" || return 0
@@ -482,6 +540,8 @@ registry_maturity() {
       HTTP_CODE=""
       if ((SECONDS <= LOOKUP_BUDGET_SECONDS)); then http_get "https://proxy.golang.org/$(go_escape "$name")/$info"; fi
       [[ $HTTP_CODE == 200 ]] && created=$(jq -r '.Time // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null) ;;
+    reservoir)
+      created=$(jq -r '.createdAt // empty | .[0:19] + "Z" | fromdateiso8601' "$HTTP_BODY" 2>/dev/null) ;;
     *) return 0 ;;
   esac
   if [[ -n $dl_url ]]; then
@@ -589,6 +649,7 @@ has_alt_registry() {
     go)
       d=$(go_env GOPROXY)
       [[ -n $d && ! $d =~ $default_goproxy ]] ;;
+    reservoir) [[ -n ${RESERVOIR_API_URL:-}${RESERVOIR_API_BASE_URL:-} ]] ;;
     *) return 1 ;;
   esac
 }
