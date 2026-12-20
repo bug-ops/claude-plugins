@@ -5,21 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.14.0] - 2026-12-20
+
+### Changed
+
+- team-develop Step 6 risk routing: `perf` runs only when the diff touches benchmarked or hot code or the task sets a performance target, and `security` only when it touches parsing, auth, unsafe code, cryptography, process, file, or network boundaries, or dependencies; task-loop groups follow the same rule (#65, #129).
+- `code-reviewer` runs the profile's dependency audit in every chain, so bug-fix and refactoring changes get a security check too (#65, #129).
+- continuous-improvement turns a bug that a team-develop PR let through into a `testing-infra` issue for a bench case; `bench/README.md` describes how to build that case and when `/eval-builder` can replace the full bench for review-rule changes (#123, #130).
+- Agent prompts drop generic guidance the model follows anyway: the code-reviewer philosophy and logic checklist, the security-maintenance principles, the testing-engineer expertise list, the developer's marker table, and the per-agent "when called after" tables (critic and testing-engineer keep theirs, which carry rules) (#69, #130).
+- Skills a role rarely needs load on demand instead of through `skills:` preload: `security-audit` (security-maintenance), `github-issues` (code-reviewer, live-tester), `rex-terminal` (live-tester, debugger), `spec-from-stream` and `obsidian-zettelkasten` (sdd-orchestrator, which loads neither for a team-develop spec sync) (#114, #129).
 
 ### Fixed
 
 - `bench`: cargo and node run inside the sandbox again (toolchain dirs re-allowed, real node binary instead of version-manager shims), claude.ai-synced skills are no longer loaded or left in the config dir, and the leak checks no longer flag workspace-relative `.claude/` paths or a Finder `.DS_Store` (#128).
-
-## [Unreleased]
-
-### Changed
-
-- team-develop Step 6 risk routing: `perf` runs only when the diff touches benchmarked or hot code or the task sets a performance target, and `security` only when it touches parsing, auth, unsafe code, cryptography, process, file, or network boundaries, or dependencies; task-loop groups follow the same rule (#65).
-- `code-reviewer` runs the profile's dependency audit in every chain, so bug-fix and refactoring changes get a security check too (#65).
-- continuous-improvement turns a bug that a team-develop PR let through into a `testing-infra` issue for a bench case; `bench/README.md` describes how to build that case and when `/eval-builder` can replace the full bench for review-rule changes (#123).
-- Agent prompts drop generic guidance the model follows anyway: the code-reviewer philosophy and logic checklist, the security-maintenance principles, the testing-engineer expertise list, the developer's marker table, and the per-agent "when called after" tables (critic and testing-engineer keep theirs, which carry rules) (#69).
-- Skills a role rarely needs load on demand instead of through `skills:` preload: `security-audit` (security-maintenance), `github-issues` (code-reviewer, live-tester), `rex-terminal` (live-tester, debugger), `spec-from-stream` and `obsidian-zettelkasten` (sdd-orchestrator, which loads neither for a team-develop spec sync) (#114).
 
 ## [3.13.0] - 2026-12-20
 
