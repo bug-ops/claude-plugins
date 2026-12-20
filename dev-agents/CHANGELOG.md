@@ -9,15 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `lean` stack profile for Lean 4 packages (core, Mathlib, and `lean-verify` formal packages): Lakefile baseline with `--wfail`, axiom audit, and per-role rules for all agents.
-- Lean language server through `scripts/lean-lsp.sh` (`lake serve` from the package directory, `formal/` included).
-- `init-project` scaffolds Lean packages: units, Mathlib cache, test and lint drivers, axiom audit, and `lean_exe` run commands in the verify skill.
-- Dependency guard checks hand-edited `lakefile.toml` and `lakefile.lean` requires against Reservoir.
-- Devcontainer installs elan and Lean 4.37.1.
+- `lean` stack profile for Lean 4 packages (core, Mathlib, and `lean-verify` formal packages): Lakefile baseline with `--wfail`, axiom audit, and per-role rules for all agents (#110).
+- Lean language server through `scripts/lean-lsp.sh` (`lake serve` from the package directory, `formal/` included) (#110).
+- `init-project` scaffolds Lean packages: units, Mathlib cache, test and lint drivers, axiom audit, and `lean_exe` run commands in the verify skill (#110).
+- Dependency guard checks hand-edited `lakefile.toml` and `lakefile.lean` requires against Reservoir (#110).
+- Devcontainer installs elan and Lean 4.37.1 (#110).
 
 ### Fixed
 
-- `lean-verify` recommended `lake env lean` for single files, which ignores the lakefile options and re-enables `autoImplicit`; it now uses `lake lean`.
+- `lean-verify` recommended `lake env lean` for single files, which ignores the lakefile options and re-enables `autoImplicit`; it now uses `lake lean` (#110).
 
 ## [3.10.1] - 2026-12-17
 
