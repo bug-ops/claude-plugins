@@ -96,5 +96,14 @@
     "extensionToLanguage": {
       ".lua": "lua"
     }
+  },
+  "lean": {
+    "command": "bash",
+    "args": [
+      "${CLAUDE_PLUGIN_ROOT}/scripts/lean-lsp.sh"
+    ],
+    "extensionToLanguage": {
+      ".lean": "lean4"
+    }
   }
 }

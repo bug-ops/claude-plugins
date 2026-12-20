@@ -1,6 +1,6 @@
 ---
 name: live-testing
-description: "Live testing protocol for Rust, TypeScript, Python, Go, and Luau/Lua projects: sync, discover project structure, execute the built binary, CLI, TUI, server, or web app end-to-end, detect anomalies, track coverage, file bug issues. Used by the live-tester agent; invoked directly it delegates to a background live-tester."
+description: "Live testing protocol for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects: sync, discover project structure, execute the built binary, CLI, TUI, server, or web app end-to-end, detect anomalies, track coverage, file bug issues. Used by the live-tester agent; invoked directly it delegates to a background live-tester."
 argument-hint: "[feature-name|regression|full]"
 ---
 

@@ -19,7 +19,7 @@ The critic applies the checklist to `formal_statements_proposed` and reports eac
 - Significant: an uncovered error branch, a narrowed quantifier, or a model that diverges from the code's types or error behaviour.
 - Minor: naming, doc comment not quoting the requirement, a witness that proves less than all premises.
 
-Evidence for vacuity is a proof of the premises' negation or a model term that ignores its input; evidence for weakening is the diff line. The critic may run `lake env lean` on a scratch file under `.local/` to try a counterexample, never on files under `formal/`.
+Evidence for vacuity is a proof of the premises' negation or a model term that ignores its input; evidence for weakening is the diff line. The critic may run `lake lean` on a scratch file under `.local/` to try a counterexample, never on files under `formal/`.
 
 ## Human Decision
 

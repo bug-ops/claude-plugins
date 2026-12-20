@@ -92,6 +92,21 @@ RUN set -eux; \
     rm -rf "$tmp"
 ENV PATH=/usr/local/go/bin:$PATH
 
+# elan installer (Lean stack profile): pinned release archive, sha256-verified; post-create.sh
+# runs it as the container user, which installs elan and the Lean toolchain into ~/.elan
+ARG ELAN_VERSION=4.5.0
+RUN set -eux; \
+    case "$(uname -m)" in \
+      x86_64) elan_arch=x86_64; elan_sha=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 ;; \
+      aarch64) elan_arch=aarch64; elan_sha=bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695 ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    tmp="$(mktemp -d)"; \
+    curl -fsSL -o "$tmp/elan.tar.gz" "https://github.com/leanprover/elan/releases/download/v${ELAN_VERSION}/elan-${elan_arch}-unknown-linux-gnu.tar.gz"; \
+    printf '%s  %s\n' "$elan_sha" "$tmp/elan.tar.gz" | sha256sum -c -; \
+    tar -xzf "$tmp/elan.tar.gz" -C /usr/local/bin elan-init; \
+    rm -rf "$tmp"
+
 # Create a non-root user
 ARG USERNAME=vscode
 ARG USER_UID=1000

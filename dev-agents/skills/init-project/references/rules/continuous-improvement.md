@@ -14,6 +14,7 @@ Customize the sections below for this project.
 <!-- pnpm run dev -- --port 5173 -->
 <!-- uv run --no-sync uvicorn app.main:app --port 8000 -->
 <!-- go build -o .local/testing/bin/server ./cmd/server && .local/testing/bin/server -addr :8080 -->
+<!-- lake build mytool && .lake/build/bin/mytool --input testdata/sample.json -->
 
 ```bash
 # Rust
@@ -33,6 +34,11 @@ uv run --no-sync <script-name> <args>
 ```bash
 # Go (build the binary the way production does)
 go build -o .local/testing/bin/<name> ./cmd/<name> && .local/testing/bin/<name> <args>
+```
+
+```bash
+# Lean (build the executable target, then run the binary)
+lake build <name> && .lake/build/bin/<name> <args>
 ```
 
 ```bash
@@ -65,6 +71,11 @@ GOTRACEBACK=all .local/testing/bin/<name> <args> 2>.local/testing/debug/session.
 ```
 
 ```bash
+# Lean (a panic prints and continues with a default value unless LEAN_ABORT_ON_PANIC=1)
+LEAN_ABORT_ON_PANIC=1 .lake/build/bin/<name> <args> 2>.local/testing/debug/session.log
+```
+
+```bash
 # Luau (fetch the task logs after the probe finishes; Lune writes to stdout/stderr)
 lune run <script> <args> > .local/testing/debug/session.log 2>&1
 ```
@@ -72,7 +83,7 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 ## Project Subsystems
 
 <!-- List key subsystems to track in coverage-status.md. -->
-<!-- Units are auto-detected (Rust workspace crates, TypeScript workspace packages, Python distributions and uv workspace members, Go modules, Luau/Lua packages and Rojo projects), but add -->
+<!-- Units are auto-detected (Rust workspace crates, TypeScript workspace packages, Python distributions and uv workspace members, Go modules, Luau/Lua packages and Rojo projects, Lean packages), but add -->
 <!-- logical subsystems that don't map 1:1 to crates or packages. -->
 <!-- Example: -->
 <!-- - agent-loop — core decision loop -->

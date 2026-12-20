@@ -1,6 +1,6 @@
 ---
 name: stack
-description: "Language profile loader for dev-agents. Detects the project's language stack (Rust, TypeScript/JavaScript, Python, Go, Luau/Lua, or several) and points each agent to its binding language rules: toolchain commands plus role-specific idioms, anti-patterns, and checklists. Every dev-agents agent loads it at startup; it is not meant to be invoked by users."
+description: "Language profile loader for dev-agents. Detects the project's language stack (Rust, TypeScript/JavaScript, Python, Go, Luau/Lua, Lean 4, or several) and points each agent to its binding language rules: toolchain commands plus role-specific idioms, anti-patterns, and checklists. Every dev-agents agent loads it at startup; it is not meant to be invoked by users."
 user-invocable: false
 ---
 
@@ -13,8 +13,8 @@ Plugin root (for knowledge skills a profile names): `${CLAUDE_PLUGIN_ROOT}`
 
 ## 1. Detect the stack
 
-1. If your task prompt contains a `Stack:` line (e.g. `Stack: rust`, `Stack: rust,typescript`, `Stack: python`, `Stack: go`, `Stack: luau`), use it as given. Orchestrators always pass it.
-2. Otherwise detect from the repository root with Glob (not recursive into `node_modules/`, `target/`, `.venv/`, `vendor/`, or `Packages/`):
+1. If your task prompt contains a `Stack:` line (e.g. `Stack: rust`, `Stack: rust,typescript`, `Stack: python`, `Stack: go`, `Stack: luau`, `Stack: lean`), use it as given. Orchestrators always pass it.
+2. Otherwise detect from the repository root with Glob (not recursive into `node_modules/`, `target/`, `.venv/`, `vendor/`, `Packages/`, or `.lake/`):
 
 | Marker | Profile |
 |--------|---------|
@@ -28,11 +28,14 @@ Plugin root (for knowledge skills a profile names): `${CLAUDE_PLUGIN_ROOT}`
 | `.luaurc`, a `pesde.toml` targeting `lune` or `luau`, or `.lune/` scripts — without Roblox markers | `luau`, standalone Luau mode |
 | `*.rockspec`, `.luarc.json`, `.busted`, or `.lua` sources without any Luau marker | `luau`, Lua mode — skip type-check-only steps |
 | `selene.toml` or `stylua.toml` with none of the markers above | `luau`; mode from the sources (`.luau` → standalone Luau, `.lua` → Lua mode; with neither, standalone Luau) |
+| `lakefile.toml`, `lakefile.lean`, or `lean-toolchain`, with `mathlib` in the lakefile or `lake-manifest.json` | `lean`, Mathlib mode |
+| The same Lean markers without Mathlib | `lean`, core mode |
+| A lakefile next to `trace.yaml` (the `formal/` package of `lean-verify`) | `lean`, formal package — `lean-verify` governs; reached only through step 4, never through step 3 |
 
-This table is the single Python, Go, and Luau marker list. The orchestrator preflights and `init-project/scripts/scaffold.sh` test only its file-existence markers (Python: `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile`; Go: `go.mod`, `go.work`; Luau: `default.project.json`, `wally.toml`, `pesde.toml`, `.luaurc`, `.luarc.json`, `selene.toml`, `stylua.toml`); extend them here first.
+This table is the single Python, Go, Luau, and Lean marker list. The orchestrator preflights and `init-project/scripts/scaffold.sh` test only its file-existence markers (Python: `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile`; Go: `go.mod`, `go.work`; Luau: `default.project.json`, `wally.toml`, `pesde.toml`, `.luaurc`, `.luarc.json`, `selene.toml`, `stylua.toml`; Lean: `lakefile.toml`, `lakefile.lean`, `lean-toolchain`); extend them here first.
 
-3. Monorepos: also check one level down (`*/Cargo.toml`, `*/package.json`, `packages/*/package.json`, `*/pyproject.toml`, `*/go.mod`, `*/default.project.json`, `*/wally.toml`) when the root has no marker.
-4. Files in your task scope (the diff under review, the files you are told to change) add their profile even when the root marker belongs to another language: `.rs` → `rust`; `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` → `typescript`; `.py`, `.pyi` → `python`; `.go` → `go`; `.luau`, `.lua` → `luau` (modes from the markers above). Use the nearest manifest above those files for toolchain commands.
+3. Monorepos: also check one level down (`*/Cargo.toml`, `*/package.json`, `packages/*/package.json`, `*/pyproject.toml`, `*/go.mod`, `*/default.project.json`, `*/wally.toml`, `*/lakefile.toml`, `*/lakefile.lean` — skipping a directory with `trace.yaml`) when the root has no marker.
+4. Files in your task scope (the diff under review, the files you are told to change) add their profile even when the root marker belongs to another language: `.rs` → `rust`; `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` → `typescript`; `.py`, `.pyi` → `python`; `.go` → `go`; `.luau`, `.lua` → `luau`; `.lean` → `lean` (modes from the markers above). Use the nearest manifest above those files for toolchain commands.
 5. Several profiles match → polyglot. Load every matching profile and apply each one only to the files of its language.
 6. Nothing matches → continue with the generic process from your agent prompt. Never invent toolchain commands; say `Stack: none detected` in your handoff.
 
@@ -61,7 +64,7 @@ For every detected profile, Read both files BEFORE the first source read or edit
 | release skill | `release.md` |
 | init-project skill | `init.md` |
 
-Available profiles: `rust`, `typescript`, `python`, `go`, `luau`. A profile that has no file for your role still has `toolchain.md` — read it.
+Available profiles: `rust`, `typescript`, `python`, `go`, `luau`, `lean`. A profile that has no file for your role still has `toolchain.md` — read it.
 
 3. Load the profile's knowledge skills NOW, in the same startup step — not later, not "when needed":
 
@@ -72,6 +75,7 @@ Available profiles: `rust`, `typescript`, `python`, `go`, `luau`. A profile that
 | `python` | — | — |
 | `go` | — | — |
 | `luau` | — | — |
+| `lean` | — | — |
 
 Call `Skill(skill: "dev-agents:<name>")`; without the `Skill` tool, Read `${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` instead.
 
@@ -93,7 +97,7 @@ List each profile, the reference files you read, and the knowledge skills you lo
 
 ## 5. Memory hygiene
 
-When you write agent memory, prefix each entry with the profile it applies to (`[rust]`, `[typescript]`, `[python]`, `[go]`, `[luau]`, or `[any]`) and, for anything specific to this repository (conventions, paths, decisions), a second tag with the main checkout's directory name (`basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`, stable across worktrees), e.g. `[rust][my-repo]`. Ignore remembered entries tagged for a profile outside the current stack or for another repository.
+When you write agent memory, prefix each entry with the profile it applies to (`[rust]`, `[typescript]`, `[python]`, `[go]`, `[luau]`, `[lean]`, or `[any]`) and, for anything specific to this repository (conventions, paths, decisions), a second tag with the main checkout's directory name (`basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`, stable across worktrees), e.g. `[rust][my-repo]`. Ignore remembered entries tagged for a profile outside the current stack or for another repository.
 
 ## 6. Post-quantum cryptography (every profile)
 
@@ -106,7 +110,7 @@ Binding whenever your task touches cryptography: TLS and other transport securit
 
 ## 7. Language server (every profile)
 
-The plugin starts a language server for each profile (`.lsp.json`): rust-analyzer, typescript-language-server, a Python type checker's server, gopls, luau-lsp, and lua-language-server. It is the fastest type feedback you have: use it while you work, and keep the type-check command as the gate.
+The plugin starts a language server for each profile (`.lsp.json`): rust-analyzer, typescript-language-server, a Python type checker's server, gopls, luau-lsp, lua-language-server, and the Lean server (`lake serve`). It is the fastest type feedback you have: use it while you work, and keep the type-check command as the gate.
 
 - **Diagnostics** — Claude Code reports the server's diagnostics after each edit of a file it covers. Read them before the next edit and fix what your change introduced; a diagnostic that was there before your change is reported in the handoff, never silenced.
 - **Ask instead of assuming** — with the `LSP` tool (load it through ToolSearch when it is deferred): `hover` for the inferred type of an expression or the signature of a dependency API, `goToDefinition` to read the source or stub of what you call, `findReferences` before you change a signature, rename a symbol, or delete code, `goToImplementation` for the implementors of a trait, interface, or protocol, `documentSymbol` and `workspaceSymbol` to find a declaration by name, and the call hierarchy for callers. The server's answer about the installed version beats memory, and for symbols it beats a text search.

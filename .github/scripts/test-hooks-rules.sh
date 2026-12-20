@@ -52,6 +52,8 @@ case $url in
     body="{\"Version\":\"v0.1.0\",\"Time\":\"${STUB_YOUNG_TS}Z\"}" ;;
   *proxy.golang.org/*/@v/list) body=$'v1.0.0\n' ;;
   *proxy.golang.org/*.info | *proxy.golang.org/*/@latest) body="{\"Version\":\"v1.0.0\",\"Time\":\"${old}Z\"}" ;;
+  *reservoir.lean-lang.org*zzz-leanyoung*) body="{\"createdAt\":\"${STUB_YOUNG_TS}Z\",\"stars\":0}" ;;
+  *reservoir.lean-lang.org*) body="{\"createdAt\":\"${old}Z\",\"stars\":10}" ;;
   *crates.io*zzz-young*) body="{\"crate\":{\"created_at\":\"$STUB_YOUNG_TS.123456+00:00\",\"recent_downloads\":50000}}" ;;
   *crates.io*zzz-lowdl*) body="{\"crate\":{\"created_at\":\"$old.123456+00:00\",\"recent_downloads\":3}}" ;;
   *crates.io*zzz-oldpop*) body="{\"crate\":{\"created_at\":\"$old.123456+00:00\",\"recent_downloads\":500000}}" ;;
@@ -92,7 +94,7 @@ EOF
 
 extra_env=()
 py_unset=(-u PIP_INDEX_URL -u PIP_EXTRA_INDEX_URL -u PIP_CONFIG_FILE -u UV_INDEX -u UV_DEFAULT_INDEX -u UV_INDEX_URL -u UV_EXTRA_INDEX_URL -u UV_CONFIG_FILE -u XDG_CONFIG_HOME -u VIRTUAL_ENV)
-go_unset=(-u GOPROXY -u GOPRIVATE -u GONOPROXY -u GONOSUMDB -u GOENV)
+go_unset=(-u GOPROXY -u GOPRIVATE -u GONOPROXY -u GONOSUMDB -u GOENV -u RESERVOIR_API_URL -u RESERVOIR_API_BASE_URL)
 repo=$work/repo
 
 run() {
@@ -280,6 +282,10 @@ expect_warning no "#73 min-downloads threshold is configurable" "$(bash_as '' 'c
 extra_env=()
 expect_warning yes "#73 manifest edit gets the same warning" \
   "$(payload Write "$(jq -nc --arg p "$repo/Cargo.toml" --arg c $'[dependencies]\nzzz-young = "1"\n' '{file_path:$p,content:$c}')" "$repo")" zzz-young
+expect_warning yes "Lean: young Reservoir package in lakefile.toml warns" \
+  "$(payload Write "$(jq -nc --arg p "$repo/lakefile.toml" --arg c $'[[require]]\nname = "zzz-leanyoung"\nscope = "zzz-owner"\n' '{file_path:$p,content:$c}')" "$repo")" "1 day(s) ago"
+expect_warning no "Lean: old Reservoir package is silent (no download check)" \
+  "$(payload Write "$(jq -nc --arg p "$repo/lakefile.toml" --arg c $'[[require]]\nname = "batteries"\nscope = "leanprover-community"\n' '{file_path:$p,content:$c}')" "$repo")"
 
 # M1: lookup leaves the state dir as it found it (markers and records survive, temp files do not)
 mkdir -p "$repo/src2"

@@ -1,6 +1,6 @@
 ---
 name: research-protocol
-description: "Research and monitoring protocol for Rust, TypeScript, Python, Go, and Luau/Lua projects: dependency health, security advisories, post-quantum readiness of cryptographic dependencies, competitive parity, innovation research, issue filing. Used by the researcher agent; invoked directly it delegates to a background researcher."
+description: "Research and monitoring protocol for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects: dependency health, security advisories, post-quantum readiness of cryptographic dependencies, competitive parity, innovation research, issue filing. Used by the researcher agent; invoked directly it delegates to a background researcher."
 argument-hint: "[dependencies|research|parity|full]"
 ---
 

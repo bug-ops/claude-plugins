@@ -4,18 +4,7 @@ What goes wrong when an LLM writes Lean, and the fix. The project pins one Lean 
 
 ## Lean 3 and Mathlib Habits
 
-| Wrong (Lean 3 or Mathlib) | Lean 4 core |
-|---|---|
-| `begin … end` | `by` followed by an indented tactic block |
-| `λ x, e`, `assume h,` | `fun x => e`, `intro h` |
-| `cases h with x hx` | `obtain ⟨x, hx⟩ := h`, or `cases h with \| intro x hx => …` |
-| `induction n with n ih` | `induction n with \| zero => … \| succ n ih => …` |
-| `{ tac }` focus blocks | `· tac` |
-| `rw foo`, `refl` | `rw [foo]`, `rfl` |
-| `nat.succ`, `list.map` | `Nat.succ`, `List.map` |
-| `import data.list.basic` | nothing: core has `List`, `Option`, `Nat`, `Int`, `String` |
-| `lemma` | `theorem` (`lemma` comes from Mathlib) |
-| `norm_num`, `linarith`, `ring`, `positivity`, `aesop` | `omega` (linear `Nat`/`Int` arithmetic), `decide`, `simp`, `simp_all`; these five need Mathlib or extra packages |
+The Lean 3 → Lean 4 syntax table lives in the Lean stack profile: [Lean 3 and Mathlib Habits](../../stack/references/lean/developer.md#lean-3-and-mathlib-habits). Here Mathlib is absent, so its tactics (`norm_num`, `linarith`, `ring`, `positivity`, `aesop`) and `lemma` do not exist either.
 
 Core tactics worth knowing: `intro`, `exact`, `apply`, `refine`, `constructor`, `cases`, `rcases`, `obtain`, `induction`, `simp`, `simp_all`, `simp?`, `omega`, `decide`, `rfl`, `unfold`, `split`, `contradiction`, `exfalso`, `funext`, `calc`, `exact?`, `apply?`. A tactic the build reports as unknown does not exist in the pinned release: do not guess another name, use one of these.
 
@@ -46,4 +35,4 @@ Core tactics worth knowing: `intro`, `exact`, `apply`, `refine`, `constructor`, 
 
 ## Loop
 
-`lake build` from `formal/`, read the first error only, fix, rebuild. `lake env lean Stack/Proofs/Stack.lean` checks one file faster. Put exploratory `#eval`, `#check`, and `#print axioms` lines in a scratch file under `.local/`, run it with `lake env lean`, and never leave them in `formal/`.
+`lake build` from `formal/`, read the first error only, fix, rebuild. `lake lean Stack/Proofs/Stack.lean` checks one file faster; never `lake env lean`, which skips the lakefile's `leanOptions` and so turns `autoImplicit` back on. Put exploratory `#eval`, `#check`, and `#print axioms` lines in a scratch file under `.local/`, run it with `lake lean`, and never leave them in `formal/`.
