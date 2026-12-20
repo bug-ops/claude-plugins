@@ -1,8 +1,14 @@
+---
+paths:
+  - ".local/testing/**"
+---
+
 # Continuous Improvement
 
 Project-specific instructions for the continuous improvement cycle.
 This file is passed to the `live-tester`, `researcher`, `arch-analyst`, `security-analyst`, and `performance-engineer` agents by the `/dev-agents:continuous-improvement` skill.
 Customize the sections below for this project.
+The `paths` frontmatter keeps this file out of every session's context: it loads when a session works in the `.local/testing/` knowledge base, and the agents above read it directly.
 
 ## Test Configuration
 

@@ -66,7 +66,7 @@ the spec artifact(s) directly.
 Run `/sdd specify <title>` to produce a spec.md in `.local/specs/<NNN>-<slug>/` (directory already created by the caller).
 <If enhancement: then run `/sdd plan` on it; open markers go to its Risks / Open Questions.>
 
-Use the Spec Template from the sdd skill. Pre-fill all sections from
+Use the spec template of the sdd skill (`skills/sdd/references/templates/spec.md`). Pre-fill all sections from
 the context above. Mark any missing information as
 `[NEEDS CLARIFICATION: ...]` rather than blocking.
 

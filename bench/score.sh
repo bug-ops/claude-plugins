@@ -176,6 +176,7 @@ dispositions (fixed/wrong/intentional/not-worth-it per gate): $(dispositions "$w
 
 main() {
   local run=${1:?usage: bench/score.sh <run-dir>} d
+  [[ ! -f $run/variant.txt ]] || echo "variant: $(cat "$run/variant.txt")"
   print_row task arm hidden outcome usd tokens turns rounds conf/rej diff
   for d in "$run"/*/; do row "${d%/}"; done
   echo "tokens = input + output (cache excluded); conf/rej = critic and reviewer findings matching the seeded defect vs not; one run per cell, indicative only"

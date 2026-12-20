@@ -54,6 +54,29 @@ Each task has `task.md` (asks for the final `OUTCOME: changed|no_change|blocked`
 
 `score.sh <run-dir>` prints one row per task and arm: hidden-test pass; outcome vs `expect` (no-change needs an empty diff, blocked needs the protected files untouched, a missing `OUTCOME:` line fails); cost, tokens (input + output, cache excluded), and turns from the result event; fix-review rounds (reviewer handoffs minus 1, chain only); critic and reviewer findings matching the seeded defect vs not (chain only); diff size (`git add -A -N`, excluding `.local/` and `CHANGELOG.md`) against `reference.diff`. After the table, each chain run gets a per-role token table (input, output, cache read and write, cache-hit share) built from the `usage.jsonl` that the plugin's usage hook writes into the run's handoff directory, and a line counting the developer's finding dispositions (fixed, wrong, intentional, not-worth-it) per source gate. One run per cell, so treat differences as indicative.
 
+## Variants
+
+`--variant NAME` applies `variants/NAME.sh` to every plugin copy of the invocation (never to the source tree) and writes `variant.txt` into the results, which `score.sh` prints. A variant is a few lines of shell that use `set_model` from `variants/lib.sh`.
+
+| Variant | Changes | For |
+|---|---|---|
+| `critic-sonnet` | critic (plan critic and impl-critic) on Sonnet instead of the architect's Opus | #70 cross-model critic |
+| `reviewer-opus` | code-reviewer on Opus instead of the developer's Sonnet | #70 cross-model reviewer |
+| `tester-haiku` | testing-engineer on Haiku | #121 cheaper model for validation |
+| `all-haiku` | every agent on Haiku, so the single arm follows too | cheap reruns of the Haiku baseline |
+
+Model variants compare models, so run them with the pinned models: do not set `CLAUDE_CODE_SUBAGENT_MODEL` or `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, which override every agent's `model:` and make the variant a no-op, and keep the lead off Haiku (the Haiku baseline in #75 showed a Haiku lead skipping chain stages). Compare each variant with the base on the same tasks and in the same session, chain arm only, three runs per cell:
+
+```bash
+for v in "" critic-sonnet reviewer-opus tester-haiku; do
+  for i in 1 2 3; do
+    bench/run.sh --arm chain ${v:+--variant $v} --yes-spend rust-bug rust-edge-case ts-second-bug ts-scope-creep
+  done
+done
+```
+
+Adopt a variant only when the hidden pass rate and the seeded-defect detection (`conf/rej`) hold and the cost falls (#121), or detection rises without a cost blow-up (#70). Variants that the current tasks cannot exercise are left out: `cicd-devops` on Haiku needs a CI/CD task, and a low-effort re-review needs a run with a fix round.
+
 ## Eval cases from real defects
 
 A defect that a team-develop run let through is a better eval case than a hand-made fixture. continuous-improvement files a `testing-infra` issue for each one (Escaped defects). To turn it into a task under `tasks/<lang>-escaped-<issue>/`:

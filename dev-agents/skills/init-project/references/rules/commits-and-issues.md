@@ -17,15 +17,11 @@ Follow the [Conventional Commits 1.0.0 specification](https://www.conventionalco
 [optional footer(s)]
 ```
 
-### Rules (from the spec)
+### Rules
 
-1. Every commit MUST have a type prefix followed by a colon and space.
-2. `BREAKING CHANGE:` footer or `!` after the type/scope signals a breaking change.
-3. Types other than `fix` and `feat` are allowed; they do not imply a semver bump unless they include `BREAKING CHANGE`.
-4. Scopes are optional; when used, they MUST be a noun in parentheses: `feat(auth): ...`
-5. Description MUST follow the `type: ` prefix — use imperative, present tense, no period at end.
-6. Body and footers are separated from the description by a blank line.
-7. `fix` maps to a **PATCH** semver bump; `feat` maps to a **MINOR** semver bump; `BREAKING CHANGE` maps to a **MAJOR** bump.
+- Imperative, present-tense description, no trailing period: `feat(auth): add token refresh`.
+- Scope is optional, a noun in parentheses.
+- `!` after the type/scope or a `BREAKING CHANGE:` footer marks a breaking change (MAJOR); `feat` is MINOR, `fix` is PATCH, other types imply no bump.
 
 ### Allowed Types
 
@@ -43,45 +39,9 @@ Follow the [Conventional Commits 1.0.0 specification](https://www.conventionalco
 | `chore` | — | Housekeeping (version bumps, lock files) |
 | `release` | — | Release preparation commits |
 
-### Breaking Changes
+### Example
 
 ```
-feat!: drop support for Rust < 1.70
-
-BREAKING CHANGE: minimum supported Rust version is now 1.70
-```
-
-```
-feat!: require Node.js 20
-
-BREAKING CHANGE: engines.node is now >=20; Node.js 18 is no longer supported
-```
-
-Or via footer only:
-
-```
-refactor: restructure config module
-
-BREAKING CHANGE: Config::from_file() removed, use Config::load() instead
-```
-
-### Examples
-
-```
-feat(parser): add support for TOML config files
-
-fix: prevent crash when input buffer is empty
-
-docs: update installation steps in README
-
-chore: bump serde to 1.0.200
-
-build(deps): bump vitest to 3.2.4
-
-feat!: replace async runtime with tokio
-
-BREAKING CHANGE: removed smol dependency, applications must now use tokio runtime
-
 refactor(api)!: ship ESM only
 
 BREAKING CHANGE: the CommonJS entry point is removed, use import instead of require
