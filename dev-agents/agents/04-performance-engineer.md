@@ -4,6 +4,8 @@ description: Performance optimization specialist for Rust, TypeScript, Python, G
 model: claude-sonnet-5-5
 effort: medium
 memory: "user"
+experimental:
+  cacheTtl: 1h
 skills:
   - agent-handoff
   - stack

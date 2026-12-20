@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Correctness findings of `code-reviewer` and `critic` name their bug class and list every location of it, so one fix round covers all of them (#117).
 - The Step 7 reviewer prompt lists the impl-critic and `/code-review` findings as already reported, so the reviewer only checks their fixes (#117).
 - From fix round 2, a bug class the reviewer reports again makes the developer reconsider the approach before patching (#117).
+- team-develop keeps only the new-feature chain in `SKILL.md` (731 to about 400 lines); each reduced chain moved to `references/chain-<type>.md`, which the lead reads only after Step 0 confirms that chain. `check-consistency.sh` checks that every chain file is linked from Step 0 (#115).
+- `critic`, `testing-engineer`, `code-reviewer`, and `performance-engineer` use the 1-hour prompt cache, since they wait through fix rounds before they are resumed (#116).
+- `developer`, `testing-engineer`, `code-reviewer`, and `critic` keep repository-local agent memory (`local`) instead of user-wide; the stack skill caps each agent's memory at 4 KB, and the README has an Agent memory section (#120).
 
 ### Fixed
 

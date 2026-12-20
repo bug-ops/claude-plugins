@@ -97,7 +97,7 @@ List each profile, the reference files you read, and the knowledge skills you lo
 
 ## 5. Memory hygiene
 
-When you write agent memory, prefix each entry with the profile it applies to (`[rust]`, `[typescript]`, `[python]`, `[go]`, `[luau]`, `[lean]`, or `[any]`) and, for anything specific to this repository (conventions, paths, decisions), a second tag with the main checkout's directory name (`basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`, stable across worktrees), e.g. `[rust][my-repo]`. Ignore remembered entries tagged for a profile outside the current stack or for another repository.
+When you write agent memory, prefix each entry with the profile it applies to (`[rust]`, `[typescript]`, `[python]`, `[go]`, `[luau]`, `[lean]`, or `[any]`) and, for anything specific to this repository (conventions, paths, decisions), a second tag with the main checkout's directory name (`basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"`, stable across worktrees), e.g. `[rust][my-repo]`. Ignore remembered entries tagged for a profile outside the current stack or for another repository. Keep your memory under 4 KB: every spawn loads it, so when an entry would push it past that, first delete entries that are superseded, then the oldest. Memory is advisory context; a rule that must hold belongs in `CLAUDE.md` or `.claude/rules/`.
 
 ## 6. Post-quantum cryptography (every profile)
 

@@ -40,4 +40,14 @@ for file in "$plugin"/agents/*.md; do
     fail "agent-handoff/SKILL.md does not list suffix '$suffix' from $file"
 done
 
+# team-develop loads one chain file per run: each must be linked from the Step 0 table
+step0=$(sed -n '/^## Step 0/,/^## Step 1/p' "$plugin/skills/team-develop/SKILL.md")
+for file in "$plugin"/skills/team-develop/references/chain-*.md; do
+  grep -qF "](references/$(basename "$file"))" <<<"$step0" ||
+    fail "${file#"$plugin/"} is not linked from team-develop Step 0"
+done
+while IFS= read -r ref; do
+  [[ -f $plugin/skills/team-develop/$ref ]] || fail "team-develop Step 0 links missing $ref"
+done < <(grep -oE '\]\(references/[a-z0-9.-]+\.md\)' <<<"$step0" | sed -E 's/^\]\((.*)\)$/\1/')
+
 exit "$status"

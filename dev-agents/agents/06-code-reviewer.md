@@ -3,7 +3,9 @@ name: code-reviewer
 description: Code reviewer for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects, specializing in quality assurance, standards compliance, constructive feedback, and ensuring best practices. Applies the project's language rules from the stack profile. Use PROACTIVELY before committing code, after feature implementation, or when pull request review is needed.
 model: claude-sonnet-5-5
 effort: high
-memory: "user"
+memory: "local"
+experimental:
+  cacheTtl: 1h
 skills:
   - agent-handoff
   - stack
