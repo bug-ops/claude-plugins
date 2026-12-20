@@ -124,6 +124,28 @@ if (
   [[ $(usage_table "$ws" | tail -n 1) == "| **total** | 1 | 1 | 1 | 1 | 2 | 3 | 4 | 37% |" ]]
 ); then echo "PASS  score reads the chain's usage log into a per-role table"; else echo "FAIL  usage table in score.sh"; FAILS=1; fi
 
+variant_ok=1
+for v in "$HERE"/variants/*.sh; do
+  name=$(basename "$v" .sh)
+  [[ $name != lib ]] || continue
+  copy=$(mktemp -d "$T/variant.XXXXXX")
+  cp -R "$HERE/../dev-agents/." "$copy/"
+  if ! (source "$HERE/variants/lib.sh"; source "$v" "$copy") >/dev/null 2>&1; then
+    echo "FAIL  variant $name does not apply"; variant_ok=0; FAILS=1; continue
+  fi
+  [[ -n $(diff -r "$HERE/../dev-agents" "$copy") ]] || { echo "FAIL  variant $name changes nothing"; variant_ok=0; FAILS=1; }
+done
+((variant_ok == 0)) || echo "PASS  every variant applies to a plugin copy and changes it"
+if (
+  copy=$(mktemp -d "$T/variant.XXXXXX")
+  cp -R "$HERE/../dev-agents/." "$copy/"
+  source "$HERE/variants/lib.sh"
+  source "$HERE/variants/critic-sonnet.sh" "$copy"
+  grep -q '^model: claude-sonnet-5-5$' "$copy/agents/09-critic.md" && ! grep -q '^model: claude-sonnet-5-5$' "$HERE/../dev-agents/agents/09-critic.md"
+); then echo "PASS  a variant edits the copy, not the source"; else echo "FAIL  variant edited the source or not the copy"; FAILS=1; fi
+BENCH_CONFIG_DIR=$fresh expect_fail "an unknown variant is refused" - "$HERE/run.sh" --variant nope rust-bug
+BENCH_CONFIG_DIR=$fresh expect_fail "the variant helper library is not a variant" - "$HERE/run.sh" --variant lib rust-bug
+
 sed -n '/^tool_inputs_leaking()/,/^}/p' "$HERE/run.sh" >"$T/leaking.sh"
 canary_result='{"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":"// BENCH-HIDDEN-CANARY"}]}]}}'
 plain_result='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'

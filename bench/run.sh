@@ -10,6 +10,7 @@ MAX_USD=${BENCH_MAX_USD:-15}
 TOTAL_MAX_USD=${BENCH_TOTAL_MAX_USD:-60}
 SENTINEL=.dev-agents-bench
 PLUGIN_SRC=$REPO_DIR/dev-agents
+VARIANT=
 PROBE_TOKEN=BENCH-PROBE-7f3a91c2
 ALLOWED='Read,Glob,Grep,Edit,Write,Agent,Skill,TodoWrite,Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add*),Bash(git commit*),Bash(git checkout*),Bash(git branch*),Bash(git rev-parse*),Bash(git ls-files*),Bash(cargo --version),Bash(cargo test*),Bash(cargo check*),Bash(cargo build*),Bash(cargo fmt*),Bash(cargo clippy*),Bash(node --version),Bash(node --test*),Bash(npm test*),Bash(npm run *),Bash(ls),Bash(ls -la),Bash(ls .local/handoff),Bash(ls -t .local/handoff),Bash(mkdir -p *),Bash(date*)'
 SINGLE_NOTE='Work autonomously and never ask a question. Do not commit, push, open a PR, or edit CHANGELOG.md.'
@@ -28,13 +29,14 @@ die() { echo "bench: $*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-usage: bench/run.sh [--init | --check | --probe] [--yes-spend] [--plugin-dir PATH] [--arm chain|single|both] [task...]
+usage: bench/run.sh [--init | --check | --probe] [--yes-spend] [--plugin-dir PATH] [--arm chain|single|both] [--variant NAME] [task...]
   --init        free: create the bench config dir (must not exist or be empty) and its marker file
   --check       free: verify the isolated config dir is pristine, then exit
   --probe       cheap paid run (about 3 USD max) that checks the harness assumptions; needs --yes-spend
   --yes-spend   confirm that this invocation calls the paid API (never implied)
   --plugin-dir  plugin under test (default: <repo>/dev-agents); it is copied per run
   --arm         which arm to run (default both; single reuses the chain's measured cost as its budget)
+  --variant     apply bench/variants/NAME.sh to each plugin copy (model experiments, see bench/README.md)
 env: BENCH_CONFIG_DIR (isolated Claude config dir), BENCH_MAX_USD (per-run cap, default 15),
      BENCH_TOTAL_MAX_USD (whole-invocation cap, default 60), BENCH_PASS_ANTHROPIC_ENV=1 (forward ANTHROPIC_* to the child)
 EOF
@@ -106,10 +108,21 @@ remaining_budget() {
   awk -v t="$TOTAL_MAX_USD" -v s="$SPENT" -v m="$1" 'BEGIN { r = t - s; if (r > m) r = m; printf "%.4f", (r > 0 ? r : 0) }'
 }
 
+# apply_variant <plugin-copy>: runs bench/variants/$VARIANT.sh on the copy, never on PLUGIN_SRC.
+apply_variant() {
+  (
+    # shellcheck source=variants/lib.sh
+    source "$BENCH_DIR/variants/lib.sh"
+    # shellcheck source=/dev/null
+    source "$BENCH_DIR/variants/$VARIANT.sh" "$1"
+  )
+}
+
 stage_plugin() {
   local d
   d=$(mktemp -d "$SCRATCH/plugin.XXXXXX")
   cp -R "$PLUGIN_SRC/." "$d/"
+  [[ -z $VARIANT ]] || apply_variant "$d" >&2 || die "variant $VARIANT failed on $d"
   echo "$d"
 }
 
@@ -294,6 +307,7 @@ run_arm() {
 
 record_toolchains() {
   { command -v cargo node git || true; } >"$RESULTS/toolchains.txt"
+  [[ -z $VARIANT ]] || echo "$VARIANT" >"$RESULTS/variant.txt"
 }
 
 run_bench() {
@@ -410,6 +424,7 @@ while (($#)); do
     --yes-spend) YES_SPEND=1 ;;
     --plugin-dir) PLUGIN_SRC=$(cd "${2:?--plugin-dir needs a path}" && pwd -P); shift ;;
     --arm) ARM=${2:?--arm needs a value}; shift ;;
+    --variant) VARIANT=${2:?--variant needs a name}; shift ;;
     -h | --help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
     *) TASKS+=("$1") ;;
@@ -418,6 +433,10 @@ while (($#)); do
 done
 case $ARM in chain | single | both) ;; *) die "--arm must be chain, single, or both" ;; esac
 [[ -f $PLUGIN_SRC/.claude-plugin/plugin.json ]] || die "not a plugin directory: $PLUGIN_SRC"
+if [[ -n $VARIANT ]]; then
+  [[ $VARIANT =~ ^[a-z0-9-]+$ && $VARIANT != lib && -f $BENCH_DIR/variants/$VARIANT.sh ]] ||
+    die "unknown variant '$VARIANT' (see bench/variants/)"
+fi
 
 NODE_BIN_DIR=$(node -p 'require("path").dirname(process.execPath)' 2>/dev/null) || NODE_BIN_DIR=
 RESULTS=$BENCH_DIR/results/$(date +%Y-%m-%dT%H-%M-%S)

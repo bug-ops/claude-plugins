@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `bench/run.sh --variant NAME` applies `bench/variants/NAME.sh` to each plugin copy: `critic-sonnet` and `reviewer-opus` for the cross-model review experiment (#70), `tester-haiku` for the cheaper-model experiment (#121), and `all-haiku` for reproducible cheap runs where the single arm follows too (#75); `bench/README.md` has the run plan and the adoption rule.
+
+### Changed
+
+- `sdd` skill: the five artifact templates moved to `references/templates/` and each phase reads only the one it writes; the skill body drops from 24 KB to 14 KB, and the boundary example that repeated spec template section 8 is gone. (#69)
+- `init-project` rule templates: `continuous-improvement.md` gets `paths: .local/testing/**` frontmatter, so Claude Code no longer loads it into every session of the project (rules without `paths` load at launch; the CI agents read it directly). Existing projects keep their copy; add the four frontmatter lines by hand (`--force` would overwrite their customizations). `commits-and-issues.md` drops the restated Conventional Commits rules and duplicate examples (5.2 KB to 4.1 KB). (#69)
+
 ## [3.14.0] - 2026-12-20
 
 ### Changed
