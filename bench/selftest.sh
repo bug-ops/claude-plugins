@@ -201,9 +201,27 @@ if [[ $LAST_OUT == *"chain arm of rust-bug is invalid"* && $LAST_OUT != *"cap re
 else echo "FAIL  misleading failure: $LAST_OUT"; FAILS=1; fi
 for r in "$HERE"/results/*/; do
   [[ ! $marker -nt $r ]] || continue
-  [[ ! -d $r/rust-bug-single ]] || { echo "FAIL  the single arm was started"; FAILS=1; }
-  rm -rf "$(cat "$r"rust-bug-chain/workspace.path 2>/dev/null)" "$r"
+  [[ ! -d $r/run-1/rust-bug-single ]] || { echo "FAIL  the single arm was started"; FAILS=1; }
+  rm -rf "$(cat "$r"run-1/rust-bug-chain/workspace.path 2>/dev/null)" "$r"
 done
 rmdir "$HERE/results" 2>/dev/null || true
+
+# --runs: per-cell mean and range in score.sh, validation, and the single-arm budget floor.
+if (
+  source "$HERE/score.sh"
+  f=$(mktemp "$T/cells.XXXXXX")
+  printf '%s\n' $'rust-bug\tchain\tpass\tok\t0.3\t1000\t3' $'rust-bug\tchain\tfail\tok\t0.1\t3000\t5' \
+    $'rust-bug\tchain\tpass\tFAIL(none!=changed)\tn/a\tn/a\tn/a' $'rust-bug\tsingle\tpass\tok\t0.02\t500\t20' >"$f"
+  out=$(cells "$f")
+  [[ $(sed -n 1p <<<"$out" | tr -s ' ') == "rust-bug chain 2/3 2/3 0.200 (0.100-0.300) 2.0k 4.0" ]] &&
+    [[ $(sed -n 2p <<<"$out" | tr -s ' ') == "rust-bug single 1/1 1/1 0.020 (0.020-0.020) 0.5k 20.0" ]]
+); then echo "PASS  score aggregates runs into mean and range per cell"; else echo "FAIL  per-cell aggregation"; FAILS=1; fi
+expect_fail "--runs 0 is refused" - "$HERE/run.sh" --runs 0
+sed -n '/^single_budget()/,/^}/p' "$HERE/run.sh" >"$T/single-budget.sh"
+if (
+  source "$T/single-budget.sh"
+  SINGLE_MIN_USD=0.5
+  [[ $(single_budget 0.035) == 0.5000 && $(single_budget 1.2) == 1.2000 ]]
+); then echo "PASS  the single-arm budget is the chain cost, raised to the floor"; else echo "FAIL  single-arm budget floor"; FAILS=1; fi
 
 exit "$FAILS"

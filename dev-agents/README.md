@@ -343,7 +343,7 @@ Team-based development orchestration for Rust, TypeScript, Python, Go, Luau/Lua,
 | `security` | security → developer → reviewer → commit |
 | `docs` | tech-writer → reviewer → commit |
 | `dependency` | developer → parallel(security, tester) → reviewer → commit |
-| `performance` | perf → developer → parallel(perf-verify, tester) → reviewer → commit (before/after numbers in body) |
+| `performance` | perf → developer → parallel(perf-verify, tester, impl-critic) → reviewer → commit (before/after numbers in body). With `best of 2` or `best of 3` in the task, perf proposes that many approaches, one developer per approach implements it in its own worktree, and perf's measurement picks the winner before validation |
 | `ci-cd` | cicd → reviewer → commit |
 
 Mixed-signal and escalation rules: ties on the goal verb pick the heavier chain (`docs < ci-cd < dependency < bug-fix < refactoring < performance < security < new-feature`); `spec-driven` sits outside this order and is chosen explicitly. Mid-flight chain breaks (e.g. debugger finds an architectural defect, or sdd-orchestrator finds the scope is too small to need a spec) pause the chain and propose an upgrade or downgrade — never a silent scope morph.

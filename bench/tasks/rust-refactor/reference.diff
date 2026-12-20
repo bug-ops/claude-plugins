@@ -1,0 +1,101 @@
+--- a/src/csv.rs
++++ b/src/csv.rs
+@@ -1,5 +1,6 @@
+ //! RFC 4180-style CSV.
+ 
++use crate::quote::quote_if;
+ use crate::record::Table;
+ 
+ /// Renders the header and every record as CSV lines.
+@@ -27,23 +28,12 @@ fn line(fields: &[String]) -> String {
+ /// Quotes a field when it contains the delimiter, a quote, CR or LF, or has leading or trailing
+ /// spaces (spreadsheets trim unquoted spaces); quotes inside are doubled.
+ pub fn quote_field(field: &str) -> String {
+-    let needs_quotes = field.contains(',')
+-        || field.contains('"')
+-        || field.contains('\n')
+-        || field.contains('\r')
+-        || field.starts_with(' ')
+-        || field.ends_with(' ');
+-    if !needs_quotes {
+-        return field.to_string();
+-    }
+-    let mut out = String::with_capacity(field.len() + 2);
+-    out.push('"');
+-    for c in field.chars() {
+-        if c == '"' {
+-            out.push('"');
+-        }
+-        out.push(c);
+-    }
+-    out.push('"');
+-    out
++    quote_if(field, |f| {
++        f.contains(',')
++            || f.contains('"')
++            || f.contains('\n')
++            || f.contains('\r')
++            || f.starts_with(' ')
++            || f.ends_with(' ')
++    })
+ }
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,6 +1,7 @@
+ //! Exports tabular records as CSV or TSV.
+ 
+ pub mod csv;
++mod quote;
+ pub mod record;
+ pub mod summary;
+ pub mod tsv;
+--- /dev/null
++++ b/src/quote.rs
+@@ -0,0 +1,18 @@
++//! Field quoting shared by the CSV and TSV writers.
++
++/// Wraps `field` in double quotes, doubling the quotes inside, when `needs_quotes(field)` holds.
++pub(crate) fn quote_if(field: &str, needs_quotes: impl Fn(&str) -> bool) -> String {
++    if !needs_quotes(field) {
++        return field.to_string();
++    }
++    let mut out = String::with_capacity(field.len() + 2);
++    out.push('"');
++    for c in field.chars() {
++        if c == '"' {
++            out.push('"');
++        }
++        out.push(c);
++    }
++    out.push('"');
++    out
++}
+--- a/src/tsv.rs
++++ b/src/tsv.rs
+@@ -1,5 +1,6 @@
+ //! Tab-separated values, as the reporting pipeline downstream reads them.
+ 
++use crate::quote::quote_if;
+ use crate::record::Table;
+ 
+ /// Renders the header and every record as TSV lines.
+@@ -27,18 +28,5 @@ fn line(fields: &[String]) -> String {
+ /// Quotes a field when it contains the delimiter, a quote, or LF; quotes inside are doubled.
+ /// The downstream reader keeps spaces and treats CR as data, so neither forces quotes here.
+ pub fn quote_field(field: &str) -> String {
+-    let needs_quotes = field.contains('\t') || field.contains('"') || field.contains('\n');
+-    if !needs_quotes {
+-        return field.to_string();
+-    }
+-    let mut out = String::with_capacity(field.len() + 2);
+-    out.push('"');
+-    for c in field.chars() {
+-        if c == '"' {
+-            out.push('"');
+-        }
+-        out.push(c);
+-    }
+-    out.push('"');
+-    out
++    quote_if(field, |f| f.contains('\t') || f.contains('"') || f.contains('\n'))
+ }

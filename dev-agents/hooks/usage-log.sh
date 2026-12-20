@@ -43,6 +43,13 @@ dir=${dir%%[[:space:]]}
 dir=${dir%/}
 # Only a run directory the team-lead template names: `.local/handoff/<run-id>`, no traversal.
 [[ $dir =~ ^\.local/handoff/[A-Za-z0-9._-]+$ && $dir != *..* ]] || exit 0
+# A best-of-N candidate runs in a linked worktree, where `.local/` does not exist: log into the
+# main worktree's run directory, the one the lead created.
+if [[ ! -d $cwd/$dir ]]; then
+  common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
+  [[ $common == */.git ]] || exit 0
+  cwd=${common%/.git}
+fi
 log=$cwd/$dir/usage.jsonl
 [[ -d $cwd/$dir && ! -L $cwd/$dir && ! -L $log ]] || exit 0
 

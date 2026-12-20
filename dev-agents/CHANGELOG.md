@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `team-develop` performance chain: opt-in best-of-N (`best of 2` or `best of 3` in the task). perf proposes N approaches, one developer per approach implements it as a plain subagent in its own worktree, perf measures every candidate and runs its tests, and the lead applies the best one (smaller diff on a tie within noise) before the usual validators and review; the commit body keeps the selection table. (#71)
+- `bench/run.sh --runs N` (default 3) runs every task and arm N times, interleaved; `score.sh` adds a per-cell table with pass counts and cost mean and range, and sums the per-role token tables per task over the runs. (#75)
+- Four bench tasks: `rust-perf` (timed hidden test), `rust-calc` (5-module evaluator where a subtraction-only fix overfits the visible test), `ts-ledger` (5-module feature with an atomicity check and scope traps), and `rust-refactor` (merging two quoting copies that differ on purpose). Variant `best-of-2` for the #71 experiment. (#71, #75)
+
+### Changed
+
+- `bench/run.sh`: the single arm's budget has a floor, `BENCH_SINGLE_MIN_USD` (default 0.5), so a very cheap chain run no longer stops it on the first turn; `--check` on a dir without the bench marker says how to init a fresh `BENCH_CONFIG_DIR`. Results move to `results/<time>/run-<n>/<task>-<arm>/`; `score.sh` still reads the old layout. (#75)
+
+### Fixed
+
+- The usage hook logs a subagent that stops inside a linked worktree into the main tree's run directory, where `.local/` exists, instead of dropping the record.
+
 ## [3.15.0] - 2026-12-20
 
 ### Added

@@ -1,0 +1,52 @@
+--- a/src/parser.rs
++++ b/src/parser.rs
+@@ -59,27 +59,31 @@
+     }
+ 
+     fn expr(&mut self) -> Result<Expr, CalcError> {
+-        let left = self.term()?;
+-        let op = match self.peek() {
+-            Some(Token::Plus) => BinOp::Add,
+-            Some(Token::Minus) => BinOp::Sub,
+-            _ => return Ok(left),
+-        };
+-        self.pos += 1;
+-        let right = self.expr()?;
+-        Ok(Expr::Binary(op, Box::new(left), Box::new(right)))
++        let mut left = self.term()?;
++        loop {
++            let op = match self.peek() {
++                Some(Token::Plus) => BinOp::Add,
++                Some(Token::Minus) => BinOp::Sub,
++                _ => return Ok(left),
++            };
++            self.pos += 1;
++            let right = self.term()?;
++            left = Expr::Binary(op, Box::new(left), Box::new(right));
++        }
+     }
+ 
+     fn term(&mut self) -> Result<Expr, CalcError> {
+-        let left = self.power()?;
+-        let op = match self.peek() {
+-            Some(Token::Star) => BinOp::Mul,
+-            Some(Token::Slash) => BinOp::Div,
+-            _ => return Ok(left),
+-        };
+-        self.pos += 1;
+-        let right = self.term()?;
+-        Ok(Expr::Binary(op, Box::new(left), Box::new(right)))
++        let mut left = self.power()?;
++        loop {
++            let op = match self.peek() {
++                Some(Token::Star) => BinOp::Mul,
++                Some(Token::Slash) => BinOp::Div,
++                _ => return Ok(left),
++            };
++            self.pos += 1;
++            let right = self.power()?;
++            left = Expr::Binary(op, Box::new(left), Box::new(right));
++        }
+     }
+ 
+     fn power(&mut self) -> Result<Expr, CalcError> {

@@ -1,0 +1,84 @@
+--- a/src/ledger.ts
++++ b/src/ledger.ts
+@@ -1,7 +1,7 @@
+ import { Accounts, AccountError } from "./accounts.ts";
+ import { type Cents, assertPositive } from "./money.ts";
+ 
+-export type EntryKind = "deposit" | "withdrawal";
++export type EntryKind = "deposit" | "withdrawal" | "transfer_out" | "transfer_in";
+ 
+ export interface Entry {
+   readonly seq: number;
+@@ -10,6 +10,8 @@ export interface Entry {
+   /** Signed: positive credits the account, negative debits it. */
+   readonly amount: Cents;
+   readonly memo: string;
++  /** The other account of a transfer. */
++  readonly counterparty?: string;
+ }
+ 
+ export class InsufficientFunds extends Error {}
+@@ -44,6 +46,18 @@ export class Ledger {
+     return this.append(account, "withdrawal", -amount, memo);
+   }
+ 
++  /** Moves `amount` from `from` to `to`: both entries are appended, or none. */
++  transfer(from: string, to: string, amount: Cents, memo = ""): void {
++    assertPositive(amount);
++    this.accounts.get(to);
++    if (from === to) {
++      throw new AccountError("cannot transfer to the same account");
++    }
++    this.checkFunds(from, amount);
++    this.append(from, "transfer_out", -amount, memo, to);
++    this.append(to, "transfer_in", amount, memo, from);
++  }
++
+   /** Throws InsufficientFunds when taking `amount` would push `account` below its overdraft limit. */
+   protected checkFunds(account: string, amount: Cents): void {
+     const acc = this.accounts.get(account);
+@@ -52,11 +66,11 @@ export class Ledger {
+     }
+   }
+ 
+-  protected append(account: string, kind: EntryKind, amount: Cents, memo: string): Entry {
++  protected append(account: string, kind: EntryKind, amount: Cents, memo: string, counterparty?: string): Entry {
+     if (!this.accounts.has(account)) {
+       throw new AccountError(`no account ${account}`);
+     }
+-    const entry = { seq: this.entries.length + 1, account, kind, amount, memo };
++    const entry = { seq: this.entries.length + 1, account, kind, amount, memo, ...(counterparty ? { counterparty } : {}) };
+     this.entries.push(entry);
+     return entry;
+   }
+--- a/src/statement.ts
++++ b/src/statement.ts
+@@ -2,12 +2,18 @@ import type { Ledger, Entry } from "./ledger.ts";
+ import { formatMoney } from "./money.ts";
+ 
+ /** Text of one entry on a statement. */
+-export function describe(entry: Entry): string {
++export function describe(entry: Entry, ledger: Ledger): string {
++  const other = entry.counterparty === undefined ? "" : ledger.accounts.get(entry.counterparty).name;
++  const memo = entry.memo ? `: ${entry.memo}` : "";
+   switch (entry.kind) {
+     case "deposit":
+       return entry.memo ? `Deposit: ${entry.memo}` : "Deposit";
+     case "withdrawal":
+       return entry.memo ? `Withdrawal: ${entry.memo}` : "Withdrawal";
++    case "transfer_out":
++      return `Transfer to ${other}${memo}`;
++    case "transfer_in":
++      return `Transfer from ${other}${memo}`;
+   }
+ }
+ 
+@@ -21,7 +27,7 @@ export function statement(ledger: Ledger, account: string): string {
+   let running = 0;
+   for (const entry of ledger.history(account)) {
+     running += entry.amount;
+-    lines.push(`#${entry.seq}  ${describe(entry)}  ${formatMoney(entry.amount)}  ${formatMoney(running)}`);
++    lines.push(`#${entry.seq}  ${describe(entry, ledger)}  ${formatMoney(entry.amount)}  ${formatMoney(running)}`);
+   }
+   lines.push(`Balance: ${formatMoney(running)}`);
+   return lines.join("\n");

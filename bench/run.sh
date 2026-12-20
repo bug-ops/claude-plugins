@@ -8,15 +8,18 @@ REPO_DIR=$(dirname "$BENCH_DIR")
 CFG=${BENCH_CONFIG_DIR:-$HOME/.cache/dev-agents-bench/claude-config}
 MAX_USD=${BENCH_MAX_USD:-15}
 TOTAL_MAX_USD=${BENCH_TOTAL_MAX_USD:-60}
+SINGLE_MIN_USD=${BENCH_SINGLE_MIN_USD:-0.5}
 SENTINEL=.dev-agents-bench
 PLUGIN_SRC=$REPO_DIR/dev-agents
 VARIANT=
 PROBE_TOKEN=BENCH-PROBE-7f3a91c2
-ALLOWED='Read,Glob,Grep,Edit,Write,Agent,Skill,TodoWrite,Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add*),Bash(git commit*),Bash(git checkout*),Bash(git branch*),Bash(git rev-parse*),Bash(git ls-files*),Bash(cargo --version),Bash(cargo test*),Bash(cargo check*),Bash(cargo build*),Bash(cargo fmt*),Bash(cargo clippy*),Bash(node --version),Bash(node --test*),Bash(npm test*),Bash(npm run *),Bash(ls),Bash(ls -la),Bash(ls .local/handoff),Bash(ls -t .local/handoff),Bash(mkdir -p *),Bash(date*)'
+ALLOWED='Read,Glob,Grep,Edit,Write,Agent,Skill,TodoWrite,Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add*),Bash(git commit*),Bash(git checkout*),Bash(git branch*),Bash(git rev-parse*),Bash(git ls-files*),Bash(git apply*),Bash(git worktree*),Bash(cargo --version),Bash(cargo test*),Bash(cargo check*),Bash(cargo build*),Bash(cargo fmt*),Bash(cargo clippy*),Bash(node --version),Bash(node --test*),Bash(npm test*),Bash(npm run *),Bash(ls),Bash(ls -la),Bash(ls .local/handoff),Bash(ls -t .local/handoff),Bash(mkdir -p *),Bash(date*)'
 SINGLE_NOTE='Work autonomously and never ask a question. Do not commit, push, open a PR, or edit CHANGELOG.md.'
 
 MODE=run
 ARM=both
+RUNS=3
+RUN_NO=1
 YES_SPEND=0
 SPENT=0
 TASKS=()
@@ -29,16 +32,19 @@ die() { echo "bench: $*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-usage: bench/run.sh [--init | --check | --probe] [--yes-spend] [--plugin-dir PATH] [--arm chain|single|both] [--variant NAME] [task...]
+usage: bench/run.sh [--init | --check | --probe] [--yes-spend] [--plugin-dir PATH] [--arm chain|single|both] [--runs N] [--variant NAME] [task...]
   --init        free: create the bench config dir (must not exist or be empty) and its marker file
   --check       free: verify the isolated config dir is pristine, then exit
   --probe       cheap paid run (about 3 USD max) that checks the harness assumptions; needs --yes-spend
   --yes-spend   confirm that this invocation calls the paid API (never implied)
   --plugin-dir  plugin under test (default: <repo>/dev-agents); it is copied per run
-  --arm         which arm to run (default both; single reuses the chain's measured cost as its budget)
+  --arm         which arm to run (default both; single reuses the chain's measured cost as its budget,
+                at least BENCH_SINGLE_MIN_USD)
+  --runs        runs per task and arm (default 3); score.sh reports mean and range per cell
   --variant     apply bench/variants/NAME.sh to each plugin copy (model experiments, see bench/README.md)
 env: BENCH_CONFIG_DIR (isolated Claude config dir), BENCH_MAX_USD (per-run cap, default 15),
-     BENCH_TOTAL_MAX_USD (whole-invocation cap, default 60), BENCH_PASS_ANTHROPIC_ENV=1 (forward ANTHROPIC_* to the child)
+     BENCH_TOTAL_MAX_USD (whole-invocation cap, default 60), BENCH_SINGLE_MIN_USD (single-arm budget floor, default 0.5),
+     BENCH_PASS_ANTHROPIC_ENV=1 (forward ANTHROPIC_* to the child)
 EOF
 }
 
@@ -73,7 +79,7 @@ check_config() {
   local d
   [[ -d $CFG ]] || die "no bench config dir at $CFG; run: bench/run.sh --init"
   refuse_real_config_dir
-  [[ -f $CFG/$SENTINEL ]] || die "$CFG has no $SENTINEL marker, so it is not a bench-created dir; nothing was deleted. Use --init on a fresh path"
+  [[ -f $CFG/$SENTINEL ]] || die "$CFG has no $SENTINEL marker, so it is not a bench-created dir; nothing was deleted. Pick a fresh path and init it: BENCH_CONFIG_DIR=<new dir> bench/run.sh --init"
   for d in agent-memory projects teams tasks todos skills/synced; do rm -rf "${CFG:?}/$d"; done
   rmdir "$CFG/skills" 2>/dev/null || true
   for d in agents skills CLAUDE.md; do
@@ -102,6 +108,12 @@ confirm_spend() {
 
 add_spend() {
   SPENT=$(awk -v s="$SPENT" -v c="${1:-0}" 'BEGIN { printf "%.4f", s + c }')
+}
+
+# single_budget <chain-cost>: the chain's cost, raised to SINGLE_MIN_USD so a very cheap chain run does not
+# stop the single arm on its first turn.
+single_budget() {
+  awk -v c="$1" -v f="$SINGLE_MIN_USD" 'BEGIN { printf "%.4f", (c > f ? c : f) }'
 }
 
 remaining_budget() {
@@ -279,7 +291,7 @@ result_cost() {
 
 run_arm() {
   local task=$1 arm=$2 budget=$3 dir ws plugin stamp
-  dir=$RESULTS/$task-$arm
+  dir=$RESULTS/run-$RUN_NO/$task-$arm
   mkdir -p "$dir"
   ws=$(scaffold "$BENCH_DIR/tasks/$task/fixture" "$task")
   printf '%s\n' "$ws" >"$dir/workspace.path"
@@ -298,7 +310,7 @@ run_arm() {
   esac
   stamp=$dir/.start
   touch "$stamp"
-  echo "bench: $task / $arm (budget $budget USD)" >&2
+  echo "bench: run $RUN_NO/$RUNS, $task / $arm (budget $budget USD)" >&2
   run_claude "$ws" "$dir/prompt.txt" "$dir"
   add_spend "$(result_cost "$dir/stream.jsonl")"
   post_checks "$dir" "$stamp"
@@ -311,31 +323,33 @@ record_toolchains() {
 }
 
 run_bench() {
-  local task arm chain_cost budget arms_per_task=2 worst
+  local task chain_cost budget arms_per_task=2 worst
   [[ ${#TASKS[@]} -gt 0 ]] || while IFS= read -r task; do TASKS+=("$task"); done < <(ls "$BENCH_DIR/tasks")
   for task in "${TASKS[@]}"; do [[ -d $BENCH_DIR/tasks/$task ]] || die "unknown task: $task"; done
   [[ $ARM == both ]] || arms_per_task=1
-  worst=$(awk -v n="${#TASKS[@]}" -v a="$arms_per_task" -v m="$MAX_USD" -v t="$TOTAL_MAX_USD" 'BEGIN { w = n * a * m; print (w > t ? t : w) }')
+  worst=$(awk -v n="${#TASKS[@]}" -v a="$arms_per_task" -v r="$RUNS" -v m="$MAX_USD" -v t="$TOTAL_MAX_USD" 'BEGIN { w = n * a * r * m; print (w > t ? t : w) }')
   confirm_spend "$worst"
   require_auth
   mkdir -p "$RESULTS"
   record_toolchains
-  for task in "${TASKS[@]}"; do
-    chain_cost=
-    if [[ $ARM != single ]]; then
-      budget=$(remaining_budget "$MAX_USD")
-      awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "total cap $TOTAL_MAX_USD USD reached after $SPENT USD; stopping before $task"
-      run_arm "$task" chain "$budget"
-      chain_cost=$(result_cost "$RESULTS/$task-chain/stream.jsonl")
-      if [[ $ARM == both ]] && ! awk -v c="${chain_cost:-0}" 'BEGIN { exit !(c > 0) }'; then
-        die "chain arm of $task is invalid: no positive cost recorded (claude exit $RC; see $RESULTS/$task-chain/stderr.log); the single arm was not started"
+  for ((RUN_NO = 1; RUN_NO <= RUNS; RUN_NO++)); do
+    for task in "${TASKS[@]}"; do
+      chain_cost=
+      if [[ $ARM != single ]]; then
+        budget=$(remaining_budget "$MAX_USD")
+        awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "total cap $TOTAL_MAX_USD USD reached after $SPENT USD; stopping before $task"
+        run_arm "$task" chain "$budget"
+        chain_cost=$(result_cost "$RESULTS/run-$RUN_NO/$task-chain/stream.jsonl")
+        if [[ $ARM == both ]] && ! awk -v c="${chain_cost:-0}" 'BEGIN { exit !(c > 0) }'; then
+          die "chain arm of $task is invalid: no positive cost recorded (claude exit $RC; see $RESULTS/run-$RUN_NO/$task-chain/stderr.log); the single arm was not started"
+        fi
       fi
-    fi
-    if [[ $ARM != chain ]]; then
-      budget=$(remaining_budget "${chain_cost:-$MAX_USD}")
-      awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "total cap $TOTAL_MAX_USD USD reached after $SPENT USD; stopping before $task single arm"
-      run_arm "$task" single "$budget"
-    fi
+      if [[ $ARM != chain ]]; then
+        budget=$(remaining_budget "$(single_budget "${chain_cost:-$MAX_USD}")")
+        awk -v b="$budget" 'BEGIN { exit !(b > 0) }' || die "total cap $TOTAL_MAX_USD USD reached after $SPENT USD; stopping before $task single arm"
+        run_arm "$task" single "$budget"
+      fi
+    done
   done
   echo "bench: spent $SPENT USD of the $TOTAL_MAX_USD USD total cap" >&2
   "$BENCH_DIR/score.sh" "$RESULTS"
@@ -425,6 +439,7 @@ while (($#)); do
     --plugin-dir) PLUGIN_SRC=$(cd "${2:?--plugin-dir needs a path}" && pwd -P); shift ;;
     --arm) ARM=${2:?--arm needs a value}; shift ;;
     --variant) VARIANT=${2:?--variant needs a name}; shift ;;
+    --runs) RUNS=${2:?--runs needs a number}; shift ;;
     -h | --help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
     *) TASKS+=("$1") ;;
@@ -432,6 +447,8 @@ while (($#)); do
   shift
 done
 case $ARM in chain | single | both) ;; *) die "--arm must be chain, single, or both" ;; esac
+[[ $RUNS =~ ^[1-9][0-9]?$ ]] || die "--runs must be a number from 1 to 99"
+[[ $SINGLE_MIN_USD =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "BENCH_SINGLE_MIN_USD must be a number"
 [[ -f $PLUGIN_SRC/.claude-plugin/plugin.json ]] || die "not a plugin directory: $PLUGIN_SRC"
 if [[ -n $VARIANT ]]; then
   [[ $VARIANT =~ ^[a-z0-9-]+$ && $VARIANT != lib && -f $BENCH_DIR/variants/$VARIANT.sh ]] ||
