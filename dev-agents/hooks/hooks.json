@@ -1,9 +1,9 @@
 {
-  "description": "Role-rule guards: read-only roles, protected acceptance tests, lead-only commits, registry check for new dependencies; a handoff gate that sends a dev-agents agent back once when it stops without writing its handoff; a per-role token usage log for orchestrated runs",
+  "description": "Role-rule guards: read-only roles, protected and holdout acceptance tests, lead-only commits, registry check for new dependencies; a handoff gate that sends a dev-agents agent back once when it stops without writing its handoff; a per-role token usage log for orchestrated runs",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "matcher": "Edit|Write|NotebookEdit|Bash|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",

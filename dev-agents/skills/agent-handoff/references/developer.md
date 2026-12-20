@@ -14,4 +14,8 @@ Summary: what was implemented + key files/types. Example: `"Implemented Email ne
 
 **Declined Suggestions** (if any): one line per in-scope reviewer SUGGESTION not fixed — finding (file:line) — one-line reason. The reviewer accepts a reasoned decline.
 
+**Dispositions** (when you received findings): one line per finding — source (`impl-critic`, `code-review`, `reviewer`, `tester`, `live-tester`, `perf`, `security`) and its id or file:line — `fixed` | `wrong` | `intentional` | `not-worth-it` — a one-line reason for every value but `fixed`. A declined SUGGESTION appears here and under Declined Suggestions.
+
+**Approach Rethink** (when the fix message asks for it): the alternative design you considered for the recurring bug class, which one you implemented, and why.
+
 **TODOs** (if any): remaining work items.

@@ -226,7 +226,7 @@ Runs after Step 4.5 and before any developer starts (in a reduced chain started 
 
 ```
 Agent(subagent_type: "dev-agents:testing-engineer", name: "tester",
-  prompt: "{template}\n\nTests-first mode: write failing acceptance tests from the acceptance criteria and the plan's Contracts. Dedicated test files only, no in-module tests. Tests target the API as the plan declares it, even though it does not exist yet. Do NOT edit source.\n\nRequirement source: {feature-description, issue numbers, spec path}\nParents:\n{parents}")
+  prompt: "{template}\n\nTests-first mode: write failing acceptance tests from the acceptance criteria and the plan's Contracts. Dedicated test files only, no in-module tests. Tests target the API as the plan declares it, even though it does not exist yet. Holdout: write 20-30% of the tests (at least one for each criterion that has several cases) under .local/holdout/, mirroring their tree paths, and list them separately in your handoff. Do NOT edit source.\n\nRequirement source: {feature-description, issue numbers, spec path}\nParents:\n{parents}")
 ```
 
 Spawn it with the ownership line `Code ownership: tester creates and edits only the acceptance test files it lists; developers edit source. Only team-lead commits.` WAIT for its handoff. A criterion the tester cannot express as a test (no testable behaviour) is reported in the handoff and goes to the user through `AskUserQuestion`.
@@ -236,6 +236,8 @@ Spawn it with the ownership line `Code ownership: tester creates and edits only 
 The lead then commits the test files and the stubs as one separate commit and writes the marker `.local/protected-tests` in the working tree: one path per line, relative to the repository root, dedicated test files only (stubs are not listed: the developer replaces them in Step 5). While the marker exists, the plugin's hook denies Edit, Write, and NotebookEdit on a listed path to every caller, best-effort (see the README Hooks section); the prompt rule applies in every case. Delete the marker when the chain ends (commit, stop, or escalation). Every developer prompt names the protected files and says: a test that contradicts the spec is reported with `status: blocked`, never edited. To unprotect a test the user accepts as wrong, the lead removes its line, the resumed tester fixes the test, the lead commits it, and then re-adds the line.
 
 The acceptance-test commit is local only: it must pass format and lint, and each test must fail for its listed reason. It is never pushed red; Step 9 pushes the branch only after the full check suite passes on the final diff. This is the one exception to "full check suite before every commit".
+
+**Holdout tests.** The tests under `.local/holdout/` are neither committed nor listed in the marker here, and no developer prompt names them: the plugin's hook denies the developer role Read, Grep, and Glob inside that directory and Bash commands that name it, best-effort (rule 5). After the developer's handoff and before Step 6, the lead copies them to their tree paths and runs them. On a failure, remove the copies again and send the owning developer a finding that names the acceptance criterion and the observed behaviour, never the test body or input; a fix round follows the Step 8 shape and counts toward its 3-round cap. Once they pass, they stay in the tree, join `.local/protected-tests`, and are committed with the implementation; delete `.local/holdout/` when the chain ends.
 
 **Verification contract (`verify-contract`).** When the project has a runnable surface (CLI, server, web app, Roblox through Open Cloud probes), spawn the live-tester (`name: "live-tester"`) to write a verification contract from the acceptance criteria: scenarios with commands or steps and a pass criterion each, stored under `.local/testing/contracts/`. Skip for libraries without a runnable surface. Step 6 runs the contract as `validate-live`.
 
@@ -313,7 +315,7 @@ The skill picks its own mode. Usually it forks into a background subagent: WAIT 
 
 ```
 Agent(subagent_type: "dev-agents:code-reviewer", name: "reviewer",
-  prompt: "{template}\n\nReview implementation. Triage every follow-up and every new TODO/FIXME/HACK/XXX marker in the diff, and file the issues (your Follow-up Sources and Filing sections).\n\nRequirement source: {feature-description, issue numbers, spec path}\nFirst pass: review the diff against the requirement source only, and write your findings down before reading any handoff.\nSecond pass: read the handoffs only to filter your findings against scope and recorded deviations.\n\nFollow-ups to triage: {handoff paths with follow_ups > 0, or none}\nCritic follow-up assessments: {critic and impl-critic handoff paths}\n\nParents:\n{parents}")
+  prompt: "{template}\n\nReview implementation. Triage every follow-up and every new TODO/FIXME/HACK/XXX marker in the diff, and file the issues (your Follow-up Sources and Filing sections).\n\nRequirement source: {feature-description, issue numbers, spec path}\nFirst pass: review the diff against the requirement source only, and write your findings down before reading any handoff.\nSecond pass: read the handoffs only to filter your findings against scope and recorded deviations.\n\nFollow-ups to triage: {handoff paths with follow_ups > 0, or none}\nCritic follow-up assessments: {critic and impl-critic handoff paths}\nAlready reported (check that the fix holds; do not report again): impl-critic gaps and Step 6.5 findings, with their Dispositions in {developer handoff paths}\n\nParents:\n{parents}")
 ```
 
 WAIT for reviewer's handoff. Apply the Evidence check (Step 4) to its CRITICAL and IMPORTANT correctness findings before Step 8. Security items the reviewer reports for the private advisory process go to the user; never open a public issue for them.
@@ -328,8 +330,10 @@ If `verdict: changes_requested`, send each finding to the developer that owns it
 
 ```
 SendMessage(to: "developer", summary: "Fix review issues",
-  message: "Fix every CRITICAL and IMPORTANT issue from review. For each in-scope SUGGESTION, fix it or decline it with a one-line reason under Declined Suggestions in your handoff. Run the formatter and linter for NITPICKs; fix the rest only if listed here.\n\nParents:\n{reviewer handoff path}\nIssue numbers for markers the reviewer filed: {list, rewrite each marker as TODO(#N)}")
+  message: "Fix every CRITICAL and IMPORTANT issue from review. For each in-scope SUGGESTION, fix it or decline it with a one-line reason under Declined Suggestions in your handoff. Run the formatter and linter for NITPICKs; fix the rest only if listed here. Fix each bug class at every location the finding lists. Record a Disposition for every finding.{rethink}\n\nParents:\n{reviewer handoff path}\nIssue numbers for markers the reviewer filed: {list, rewrite each marker as TODO(#N)}")
 ```
+
+`{rethink}` is empty in round 1. From round 2 on, when the reviewer reports again a bug class it reported in an earlier round, it is: ` Bug class {class} came back after a fix: before patching, reconsider the approach, record the alternative under Approach Rethink, and implement the better design.`
 
 WAIT for the developer's new handoff. When the fix diff changes logic (not only names, comments, or formatting), `SendMessage` the fix diff to `impl-critic` and `tester` (where the chain has them) to re-check it, and to `live-tester` when it ran in Step 6, and WAIT for all of them. Apply the Evidence check (Step 4) to what they report. Run the Scope gate (Step 6) again on every new Scope Ledger entry from the impl-critic re-check, and settle each before the reviewer re-review. Then pass to the reviewer:
 

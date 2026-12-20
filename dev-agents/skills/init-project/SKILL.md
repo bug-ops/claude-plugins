@@ -43,13 +43,14 @@ For every profile whose `init.md` has a `## Lint Baseline` section, audit the pr
 
 **4. Create project rules**
 
-For each rule template in [references/rules/](references/rules/), create the corresponding file in `.claude/rules/` ONLY if it does not exist (or `--force`):
+For each template below, create its target ONLY if it does not exist (or `--force`); the rule templates in [references/rules/](references/rules/) go to `.claude/rules/`:
 
 | Template | Target | Used by |
 |----------|--------|---------|
 | [branching.md](references/rules/branching.md) | `.claude/rules/branching.md` | `/dev-agents:solve-issue` |
 | [commits-and-issues.md](references/rules/commits-and-issues.md) | `.claude/rules/commits-and-issues.md` | `team-develop`, `code-reviewer`, `/dev-agents:solve-issue` |
 | [continuous-improvement.md](references/rules/continuous-improvement.md) | `.claude/rules/continuous-improvement.md` | `live-tester`, `researcher`, `arch-analyst`, `security-analyst`, `performance-engineer`, `/dev-agents:continuous-improvement` |
+| [review-template.md](references/review-template.md) | `REVIEW.md` (repository root) | `code-reviewer`, `critic`, Claude Code's `/code-review` |
 
 Read each template and write to the target path. Create `.claude/rules/` directory if needed. While writing:
 
@@ -62,7 +63,7 @@ Report what was created (including the detected stacks and units, and the Lean p
 0. Review `.claude/skills/verify/SKILL.md` — it is the build/run/test recipe shared by `live-tester`, the bundled `/verify` skill, Claude Code's pre-commit check (its "Before a commit" section), and anyone who wants to check a change end-to-end; fix the run commands if the scaffold guessed wrong
 1. Edit `.claude/rules/branching.md` with project branching conventions
 2. Edit `.claude/rules/commits-and-issues.md` to confirm or customize commit type list and issue labels
-3. Edit `.claude/rules/continuous-improvement.md` with test configs, subsystems, reference projects
+3. Edit `.claude/rules/continuous-improvement.md` with test configs, subsystems, reference projects; edit `REVIEW.md` with what reviews should focus on and skip
 4. Run `/dev-agents:continuous-improvement` to start the first CI cycle
 5. Use `/dev-agents:solve-issue <number>` to solve GitHub issues
 

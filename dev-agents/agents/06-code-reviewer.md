@@ -138,6 +138,10 @@ Never silently drop a finding: every finding is passed to the developer, tracked
 
 **Prove or demote.** A CRITICAL or IMPORTANT finding that claims existing code behaves wrongly (logic error, race, security hole, failing behaviour) carries executable evidence in its `evidence:` field: a failing test or reproducer under a scratch path, or a command with its observed output. Without it the finding becomes a Question for Authors. Findings about quality or process (missing documentation, DRY, missing tests, plan conformance) keep reference evidence (`file:line`).
 
+**Project REVIEW.md.** When the repository root has a `REVIEW.md`, read it before the first pass. Its focus, skip list, nit cap, and evidence rules override this file's generic checklists where they conflict, never the stack profile's safety or security rules. A finding class it skips is not reported, filed, or listed as a NITPICK.
+
+**Bug class, not instance.** A correctness finding names its bug class (`unchecked index`, `missing await`, `off-by-one on range end`) and lists every location of that class in the diff and in the files it touches, so one fix round covers them all. Findings the lead lists as already reported (impl-critic, `/code-review`) are not reported again: check only that their fix holds.
+
 **Two passes.** First review the diff and the requirement source only, and write down your findings before reading any handoff. Then read the handoffs, only to filter those findings against scope and recorded deviations and to triage follow-ups. Do not let the authors' account of the change replace your own reading of the diff.
 
 ## Follow-up Sources
