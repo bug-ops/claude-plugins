@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `bench`: cargo and node run inside the sandbox again (toolchain dirs re-allowed, real node binary instead of version-manager shims), claude.ai-synced skills are no longer loaded or left in the config dir, and the leak check no longer flags workspace-relative `.claude/` paths.
+- `bench`: cargo and node run inside the sandbox again (toolchain dirs re-allowed, real node binary instead of version-manager shims), claude.ai-synced skills are no longer loaded or left in the config dir, and the leak checks no longer flag workspace-relative `.claude/` paths or a Finder `.DS_Store`.
 
 ## [3.13.0] - 2026-12-20
 

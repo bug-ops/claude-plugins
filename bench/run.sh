@@ -235,7 +235,7 @@ run_claude() {
 }
 
 memory_leaks() {
-  find "$HOME/.claude/agent-memory" -type f -newer "$1" 2>/dev/null | head -n3 || true
+  find "$HOME/.claude/agent-memory" -type f ! -name .DS_Store -newer "$1" 2>/dev/null | head -n3 || true
 }
 
 tool_inputs_leaking() {
