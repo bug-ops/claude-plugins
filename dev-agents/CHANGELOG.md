@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Step 7 reviewer prompt lists the impl-critic and `/code-review` findings as already reported, so the reviewer only checks their fixes (#117).
 - From fix round 2, a bug class the reviewer reports again makes the developer reconsider the approach before patching (#117).
 
+### Fixed
+
+- `test-handoff-gate.sh` and `test-usage-log.sh` could fail at random: a hook disabled by its env switch exits before reading stdin, and the piped payload writer died of SIGPIPE under `pipefail`.
+
 ## [3.12.0] - 2026-12-20
 
 ### Added
