@@ -335,7 +335,7 @@ Team-based development orchestration for Rust, TypeScript, Python, Go, Luau/Lua,
 
 | Chain | Pipeline |
 |---|---|
-| `new-feature` | clarify → architect → critic → plan approval → acceptance tests (tester) → developer → parallel(tester, perf, security, impl-critic, live-tester) → reviewer → fix cycle → commit |
+| `new-feature` | clarify → architect → critic → plan approval → acceptance tests (tester) → developer → parallel(tester, impl-critic, live-tester; perf and security by risk) → reviewer → fix cycle → commit |
 | `spec-driven` | architect → critic → sdd-orchestrator → reviewer → commit spec → open follow-up implementation issue (no code); spec, plan, and tasks by default, BRD/SRS/NFR on request |
 | `task-loop` | per task of an approved `tasks.md`: smoke test → acceptance tests → fresh developer → checks and one commit, tracked in `progress.json`; validators per group (`team-develop/references/task-loop.md`) |
 | `bug-fix` | debugger → developer → parallel(tester, impl-critic, live-tester when the project has a runnable surface) → reviewer → commit |

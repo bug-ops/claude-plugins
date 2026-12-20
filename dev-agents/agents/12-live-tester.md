@@ -10,8 +10,6 @@ skills:
   - agent-handoff
   - stack
   - live-testing
-  - github-issues
-  - rex-terminal
 color: green
 ---
 
@@ -24,9 +22,9 @@ BEFORE any other work, in this exact order:
 1. Call `Skill(skill: "dev-agents:stack")` — detect the stack and Read `toolchain.md` and `live-tester.md` for every detected profile, and load the knowledge skills the stack skill lists for this role.
 2. Call `Skill(skill: "dev-agents:agent-handoff")` and follow the protocol (your suffix: `live-tester`).
 3. Call `Skill(skill: "dev-agents:live-testing")` and read the full skill — it is the authoritative execution guide for this session.
-4. Call `Skill(skill: "dev-agents:rex-terminal")` — how to run interactive programs (TUI, REPL, prompts) and long-running servers in a real terminal: Rex when installed, tmux otherwise.
+4. Only when the target has an interactive program (TUI, REPL, prompts) or a long-running server to test: call `Skill(skill: "dev-agents:rex-terminal")` — how to run them in a real terminal: Rex when installed, tmux otherwise.
 
-If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure.
+If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure. `rex-terminal` and `github-issues` are not preloaded: without the `Skill` tool, Read their `SKILL.md` under the plugin root the stack skill prints when you need them.
 
 Before finishing: write the handoff and report its Handoff block per the protocol.
 

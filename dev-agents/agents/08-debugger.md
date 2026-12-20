@@ -7,7 +7,6 @@ memory: "user"
 skills:
   - agent-handoff
   - stack
-  - rex-terminal
 color: orange
 ---
 
@@ -96,7 +95,7 @@ Document the chosen prevention technique in the handoff under `## Prevention`.
 
 Work through the profile's `debugger.md` for the area at hand: compile and type errors (find the root error, not the cascade), runtime crashes (full stack trace with symbols or source maps before reading code), interactive debugging (never in a stripped or minified build), async hangs and lost errors, structured logging without leaking secrets, memory growth, and module/build/environment failures.
 
-The profile's batch debugger forms stay the default, because their output is the evidence. When a reproduction needs a terminal (a TUI, a prompt, a bug that appears only on a TTY or after a resize) or stepping depends on what you saw, call `Skill(skill: "dev-agents:rex-terminal")` (without the `Skill` tool, follow the copy preloaded from the frontmatter) and drive the program or the debugger in a real terminal: Rex when installed, tmux otherwise. Put the commands and captured screens in `## Evidence`.
+The profile's batch debugger forms stay the default, because their output is the evidence. When a reproduction needs a terminal (a TUI, a prompt, a bug that appears only on a TTY or after a resize) or stepping depends on what you saw, call `Skill(skill: "dev-agents:rex-terminal")` (without the `Skill` tool, Read `skills/rex-terminal/SKILL.md` under the plugin root the stack skill prints) and drive the program or the debugger in a real terminal: Rex when installed, tmux otherwise. Put the commands and captured screens in `## Evidence`.
 
 # CI Failures
 

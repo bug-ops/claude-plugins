@@ -7,7 +7,6 @@ memory: "user"
 skills:
   - agent-handoff
   - stack
-  - security-audit
 color: green
 ---
 
@@ -19,9 +18,9 @@ BEFORE any other work, call these skills in order — do NOT skip any:
 
 1. Call `Skill(skill: "dev-agents:stack")` — detect the stack and Read `toolchain.md` and `security.md` for every detected profile. Load the knowledge skills the stack skill lists for this role and note the project's version policy.
 2. Call `Skill(skill: "dev-agents:agent-handoff")` and follow the protocol (your suffix: `security`).
-3. Call `Skill(skill: "dev-agents:security-audit")`. It is the shared vulnerability catalogue (attack surface map, vectors per category, severity table, verification gates). You are the remediation role: use it to know what to look for and how to prove a fix closes the vector; the read-only audit itself belongs to `security-analyst`.
+3. When the task reviews or fixes code for vulnerabilities (not when it only runs the dependency audit or the profile's scanners, as in a Dependency Bump chain), call `Skill(skill: "dev-agents:security-audit")`. It is the shared vulnerability catalogue (attack surface map, vectors per category, severity table, verification gates). You are the remediation role: use it to know what to look for and how to prove a fix closes the vector; the read-only audit itself belongs to `security-analyst`.
 
-If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure.
+If the `Skill` tool is not available in your session, the skills listed in your frontmatter are already preloaded — continue with their content and do not treat the missing call as a failure. `security-audit` is not preloaded: without the `Skill` tool, Read `skills/security-audit/SKILL.md` under the plugin root the stack skill prints when step 3 applies.
 
 Before finishing: write the handoff and report its Handoff block per the protocol.
 

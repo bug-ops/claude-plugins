@@ -160,7 +160,7 @@ Create `approve-plan`, `acceptance-tests`, `verify-contract`, `validate-live`, a
 
 Every spawn prompt starts with the `team-lead` spawn template (`{template}` below), filled for this run:
 
-- **Teammates**: the names the chosen chain spawns (new-feature: `architect, critic, developer, tester, perf, security, impl-critic, reviewer`, plus `live-tester` when Step 4.6 creates `verify-contract`). Once the tracks are known (given in the task, or decided in Step 5), the line lists `developer-a, developer-b, ...` instead of `developer`. `sdd-orchestrator` joins the line when Step 8.5 applies; a re-spawned track developer takes the suffix on its full name (`developer-a-2`, see the `team-lead` protocol)
+- **Teammates**: the names the chosen chain spawns (new-feature: `architect, critic, developer, tester, impl-critic, reviewer`, plus `perf` and `security` when Step 6 risk routing spawns them, plus `live-tester` when Step 4.6 creates `verify-contract`). Once the tracks are known (given in the task, or decided in Step 5), the line lists `developer-a, developer-b, ...` instead of `developer`. `sdd-orchestrator` joins the line when Step 8.5 applies; a re-spawned track developer takes the suffix on its full name (`developer-a-2`, see the `team-lead` protocol)
 - **Peers**: `developer → architect: approval request for an addition beyond the plan; the architect answers, and anything that widens the scope goes to the lead`. Chains without an architect: `none — report to the lead only`. Issue numbers for filed markers, review findings, and scope decisions always travel through the lead
 - **Code ownership** by chain: `only developer edits source` (new-feature, bug-fix, refactoring, security, dependency, performance; a parallel developer edits only its own track's files, and dependency manifests and lockfiles belong to the one track the lead names, see Step 5); `only writer edits docs and doc comments` (docs); `only cicd edits workflows and tooling config` (ci-cd); spec-driven has its own line in its workflow; in Step 8.5, `sdd-orchestrator` edits only the files of the spec package
 
@@ -281,6 +281,13 @@ WAIT for developer's handoff.
 
 ## Step 6: Parallel Validation (spawn all simultaneously)
 
+**Risk routing.** `tester` and `impl-critic` always run. Decide `perf` and `security` from `git diff --name-only` against the base, the plan, and the task:
+
+- `perf` runs when the diff touches code with benchmarks or code the plan or task marks as a hot path, or the task states a performance target.
+- `security` runs when the diff touches input parsing or deserialization, authentication or authorization, unsafe or escape-hatch code, cryptography, process, file-system, or network boundaries, or a dependency manifest or lockfile.
+
+When in doubt, spawn. For a skipped validator, delete its `validate-*` task and give the reviewer one line saying why it was skipped. The reviewer's dependency audit (its check suite) runs either way.
+
 ```
 Agent(subagent_type: "dev-agents:testing-engineer",     name: "tester",
   prompt: "{template}\n\nValidate test coverage. Report findings — do NOT edit source.\nParents:\n{parents}")
@@ -295,7 +302,7 @@ Agent(subagent_type: "dev-agents:live-tester", name: "live-tester",   // only wh
   prompt: "{template}\n\nRun your verification contract under .local/testing/contracts/ against the built artifact in the working tree (do not switch branches). Report the result per criterion — do NOT edit source.\nParents:\n{parents}")
 ```
 
-WAIT for ALL validator handoff messages (four, five with `validate-live`). A failed contract criterion blocks review: send it to the owning developer like a review finding. Apply the Evidence check (Step 4) to the impl-critic handoff before the scope gate.
+WAIT for ALL validator handoff messages (one per spawned validator). A failed contract criterion blocks review: send it to the owning developer like a review finding. Apply the Evidence check (Step 4) to the impl-critic handoff before the scope gate.
 
 **Follow-up assessment.** The other validators ran in parallel with the impl-critic, so it has not seen their follow-ups: when any validator handoff has `follow_ups` above 0, `SendMessage(to: "impl-critic", ...)` with those paths for Follow-up Assessment and WAIT for its updated handoff.
 
@@ -346,7 +353,7 @@ WAIT for the reviewer. Repeat until `verdict: approved`, at most 3 rounds (a rou
 
 ## Step 8.5: Spec Sync (when `{spec}` is a committed `specs/` package)
 
-After the reviewer approves and before Step 9, spawn `sdd-orchestrator` (`name: "sdd-orchestrator"`; spec-driven runs reuse theirs) with the Deviations of every developer handoff, the approved Scope Ledger entries, and the completed tasks. It follows the delta model of the `sdd` skill (Delta Model): it writes the approved Deviations into the spec package as a delta, merges the delta into the capability spec, archives it, and marks the completed tasks in `tasks.md`. It edits only files under the spec package and reports in a handoff. `TaskUpdate(taskId: "sync-spec", status: "completed")`. Skip the step when `{spec}` is an issue body or a `.local/specs/` draft.
+After the reviewer approves and before Step 9, spawn `sdd-orchestrator` (`name: "sdd-orchestrator"`; spec-driven runs reuse theirs) with the Deviations of every developer handoff, the approved Scope Ledger entries, and the completed tasks. It follows the delta model of the `sdd` skill (Delta Model): it writes the approved Deviations into the spec package as a delta, merges the delta into the capability spec, archives it, and marks the completed tasks in `tasks.md`. It edits only files under the spec package and reports in a handoff. Its prompt says the task is a spec sync only, so it loads neither the BRD nor the knowledge-base skill. `TaskUpdate(taskId: "sync-spec", status: "completed")`. Skip the step when `{spec}` is an issue body or a `.local/specs/` draft.
 
 ## Step 9: Commit and PR
 

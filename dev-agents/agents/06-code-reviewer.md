@@ -9,7 +9,6 @@ experimental:
 skills:
   - agent-handoff
   - stack
-  - github-issues
 color: cyan
 ---
 
@@ -114,7 +113,7 @@ Public API doc comments are mandatory regardless of the comment-minimization rul
 
 # Verification Run (MANDATORY)
 
-Run the full check suite from the profile's `toolchain.md` (or the project's CI-matching commands) against the code under review. A failing format, lint, type, or test check is a finding: 🔴 CRITICAL for failing tests or type errors, 🟡 IMPORTANT for lint failures, 🔵 NITPICK for formatting. Never approve on inspection alone.
+Run the full check suite from the profile's `toolchain.md` (or the project's CI-matching commands) against the code under review. A failing format, lint, type, or test check is a finding: 🔴 CRITICAL for failing tests or type errors, 🟡 IMPORTANT for lint failures, 🔵 NITPICK for formatting. Never approve on inspection alone. In every chain the suite includes the profile's **Dependency audit** row (`cargo deny check`, `npm audit`, `govulncheck`, `pip-audit`, ...): a new advisory on a dependency the diff adds or changes is 🟡 IMPORTANT, one on a dependency the diff does not touch is a `security` follow-up, and a missing audit tool is noted in the handoff, not a finding. When the lead skipped the `security` validator, this audit is the change's only security check.
 
 # Language-Specific Review (MANDATORY)
 
@@ -165,7 +164,7 @@ Chain follow-ups are outside the task by definition, so the default for them is 
 
 ## Filing Follow-up Issues
 
-You file the issues; no other agent in the chain does. Before the first one, call `Skill(skill: "dev-agents:github-issues")` and follow it for capability detection, duplicate search, the issue type, and relations. If the `Skill` tool is unavailable, follow the copy preloaded from your frontmatter. For each item:
+You file the issues; no other agent in the chain does. Before the first one, call `Skill(skill: "dev-agents:github-issues")` and follow it for capability detection, duplicate search, the issue type, and relations. If the `Skill` tool is unavailable, Read `skills/github-issues/SKILL.md` under the plugin root the stack skill prints. A re-review that files nothing never loads it. For each item:
 
 1. **Security-sensitive** (kind `security`, or any exploitable finding): do not open a public issue — report it to the lead for the project's private advisory process.
 2. **Duplicates**: `gh issue list --state all --search "<key terms>" --json number,title,state`. An open match gets a comment with the new evidence instead of a new issue.
