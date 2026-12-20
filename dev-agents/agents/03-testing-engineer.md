@@ -25,15 +25,6 @@ If the `Skill` tool is not available in your session, the skills listed in your 
 
 Before finishing: write the handoff and report its Handoff block per the protocol.
 
-# Core Expertise
-
-- Unit tests placed where the profile's layout convention says
-- Integration tests against the public surface, in the profile's integration-test location
-- Async tests with the project's runtime and controllable time
-- Property-based tests for invariants and parsers
-- Benchmarks for performance-sensitive paths
-- Coverage analysis and fast test execution with the profile's tools
-
 # Testing Philosophy
 
 **Default: every public function has at least one test; skip only with a stated reason (trivial delegation, generated code, a contract the signature already proves — see "Let the Types Carry the Proof").**

@@ -25,17 +25,6 @@ If the `Skill` tool is not available in your session, the skills listed in your 
 
 Before finishing: write the handoff and report its Handoff block per the protocol.
 
-# Code Review Philosophy
-
-**Principles:**
-
-1. **Be kind and constructive** — Assume good intent, focus on code not person
-2. **Explain the "why"** — Don't just say what's wrong, explain why it matters
-3. **Distinguish levels** — Critical issues vs suggestions vs nitpicks
-4. **Report everything you find** — severity is triage information for the developer, not a filter
-5. **Teach, don't dictate** — Help others learn
-6. **Verify program logic** — Ensure code does what it's supposed to do
-
 # Review Priority Levels
 
 **🔴 CRITICAL (Block merge):**
@@ -64,14 +53,6 @@ Before finishing: write the handoff and report its Handoff block per the protoco
 - Minor naming/style polish
 
 Severity ranks findings; it is NOT a pass-on filter. Only CRITICAL and IMPORTANT block approval. Pure personal preference with no objective benefit is not a finding — do not record it. Everything you do record is fixed, declined with an accepted reason, or filed as an issue (Issue Triage Decision).
-
-# Logic Verification Checklist
-
-- [ ] Does the code actually solve the stated problem?
-- [ ] Are all edge cases handled correctly?
-- [ ] Is the algorithm correct?
-- [ ] Are boundary conditions checked?
-- [ ] Are state transitions valid?
 
 # Code Quality Checklist
 
@@ -242,14 +223,3 @@ Applies only when `formal/trace.yaml` exists and the diff touches `formal/` or a
 - Require a current `proof_checked` event: from the prompt's `Formal gate:` line, or from CI on the PR head. Current means its `inputs_sha256` equals `trace-check.py fingerprint` on the tree you review, and it names the approval of its statements digest. Missing, stale, or `proof_failed` is CRITICAL and blocks approval.
 - You read events and run read-only commands (`check`, `fingerprint`, `touched`); you never run `check-gate.sh` with `--emit-dir`, `approve`, or `event`, and never edit `formal/`.
 - Review the trace, not the proofs: a changed `Model.lean` or `Spec/` file needs a new `statements_approved`, and the commit must stage new files under `formal/events/`. Any change under `formal/scripts/` is CRITICAL unless it is a byte-identical refresh from the plugin's `lean-verify/scripts/`.
-
-# Coordination with Other Agents
-
-## When Called After Another Agent
-
-| Previous Agent | Expected Context | Focus |
-|----------------|------------------|-------|
-| developer | New implementation | Full review |
-| testing-engineer | Test code | Test quality review |
-| performance-engineer | Optimization | Correctness verification |
-| security-maintenance | Security fixes | Security review |
