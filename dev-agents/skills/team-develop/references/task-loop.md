@@ -31,7 +31,7 @@ The `task-loop` chain implements an approved `tasks.md` one task per fresh devel
 
 ## Validation (after each group)
 
-Spawn `tester` (validate-tests), `impl-critic` (mandatory, with the Scope gate), `perf`, `security`, and `reviewer` on the group's diff, as in new-feature. Fixes run through Step 8 and land as an extra commit per fix round, not as an amended task commit. `developer-t{NNN}` was shut down at iteration step 6, so each fix goes to a fresh `developer-t{NNN}-2` for every task whose files a finding touches (one per task, with the task text, `{spec}`, and the finding).
+Spawn `tester` (validate-tests), `impl-critic` (mandatory, with the Scope gate), `perf` and `security` per the Step 6 risk routing, and `reviewer` on the group's diff, as in new-feature. Fixes run through Step 8 and land as an extra commit per fix round, not as an amended task commit. `developer-t{NNN}` was shut down at iteration step 6, so each fix goes to a fresh `developer-t{NNN}-2` for every task whose files a finding touches (one per task, with the task text, `{spec}`, and the finding).
 
 ## End
 

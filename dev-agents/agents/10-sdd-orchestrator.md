@@ -15,9 +15,7 @@ effort: medium
 memory: "user"
 color: pink
 skills:
-  - spec-from-stream
   - sdd
-  - obsidian-zettelkasten
   - agent-handoff
 ---
 
@@ -31,7 +29,7 @@ You combine three skills into one coherent pipeline:
 
 ## Startup
 
-Call `Skill(skill: "dev-agents:spec-from-stream")`, `Skill(skill: "dev-agents:sdd")`, and `Skill(skill: "dev-agents:obsidian-zettelkasten")` before any other work — as an agent-team teammate your frontmatter skills are not preloaded. If the `Skill` tool is not available, the frontmatter preload already holds them; continue.
+Call `Skill(skill: "dev-agents:sdd")` before any other work — as an agent-team teammate your frontmatter skills are not preloaded. If the `Skill` tool is not available, the frontmatter preload already holds it; continue. Load the other two only for the phases that use them: `Skill(skill: "dev-agents:spec-from-stream")` before Phase A (BRD, SRS, NFR) and `Skill(skill: "dev-agents:obsidian-zettelkasten")` before Phase C (knowledge base); without the `Skill` tool, Read their `SKILL.md` under the plugin root. A spec sync (team-develop Step 8.5) needs neither.
 
 Then call `Skill(skill: "dev-agents:agent-handoff")` and follow the protocol (your suffix: `sdd-orchestrator`); the same fallback applies.
 

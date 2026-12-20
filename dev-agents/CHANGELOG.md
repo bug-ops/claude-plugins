@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `bench`: cargo and node run inside the sandbox again (toolchain dirs re-allowed, real node binary instead of version-manager shims), claude.ai-synced skills are no longer loaded or left in the config dir, and the leak checks no longer flag workspace-relative `.claude/` paths or a Finder `.DS_Store` (#128).
 
+## [Unreleased]
+
+### Changed
+
+- team-develop Step 6 risk routing: `perf` runs only when the diff touches benchmarked or hot code or the task sets a performance target, and `security` only when it touches parsing, auth, unsafe code, cryptography, process, file, or network boundaries, or dependencies; task-loop groups follow the same rule (#65).
+- `code-reviewer` runs the profile's dependency audit in every chain, so bug-fix and refactoring changes get a security check too (#65).
+- Skills a role rarely needs load on demand instead of through `skills:` preload: `security-audit` (security-maintenance), `github-issues` (code-reviewer, live-tester), `rex-terminal` (live-tester, debugger), `spec-from-stream` and `obsidian-zettelkasten` (sdd-orchestrator, which loads neither for a team-develop spec sync) (#114).
+
 ## [3.13.0] - 2026-12-20
 
 ### Added
