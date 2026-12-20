@@ -9,11 +9,13 @@ CFG=${BENCH_CONFIG_DIR:-$HOME/.cache/dev-agents-bench/claude-config}
 MAX_USD=${BENCH_MAX_USD:-15}
 TOTAL_MAX_USD=${BENCH_TOTAL_MAX_USD:-60}
 SINGLE_MIN_USD=${BENCH_SINGLE_MIN_USD:-0.5}
+IDLE_MIN=${BENCH_IDLE_AFTER_RESULT_MIN:-3}
+RUN_TIMEOUT_S=${BENCH_RUN_TIMEOUT_S:-5400}
 SENTINEL=.dev-agents-bench
 PLUGIN_SRC=$REPO_DIR/dev-agents
 VARIANT=
 PROBE_TOKEN=BENCH-PROBE-7f3a91c2
-ALLOWED='Read,Glob,Grep,Edit,Write,Agent,Skill,TodoWrite,Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add*),Bash(git commit*),Bash(git checkout*),Bash(git branch*),Bash(git rev-parse*),Bash(git ls-files*),Bash(git apply*),Bash(git worktree*),Bash(cargo --version),Bash(cargo test*),Bash(cargo check*),Bash(cargo build*),Bash(cargo fmt*),Bash(cargo clippy*),Bash(node --version),Bash(node --test*),Bash(npm test*),Bash(npm run *),Bash(ls),Bash(ls -la),Bash(ls .local/handoff),Bash(ls -t .local/handoff),Bash(mkdir -p *),Bash(date*)'
+ALLOWED='Read,Glob,Grep,Edit,Write,Agent,Skill,TodoWrite,Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add*),Bash(git commit*),Bash(git checkout*),Bash(git branch*),Bash(git rev-parse*),Bash(git ls-files*),Bash(git apply*),Bash(git worktree*),Bash(cargo --version),Bash(cargo test*),Bash(cargo check*),Bash(cargo build*),Bash(cargo fmt*),Bash(cargo clippy*),Bash(cargo nextest*),Bash(cargo doc*),Bash(cargo run*),Bash(cargo bench*),Bash(rustc --version),Bash(node --version),Bash(node --test*),Bash(npm --version),Bash(npm test*),Bash(npm run *),Bash(ls),Bash(ls -la),Bash(ls .local/handoff),Bash(ls -t .local/handoff),Bash(mkdir -p *),Bash(date*)'
 SINGLE_NOTE='Work autonomously and never ask a question. Do not commit, push, open a PR, or edit CHANGELOG.md.'
 
 MODE=run
@@ -25,6 +27,7 @@ SPENT=0
 TASKS=()
 ARGS=()
 RC=0
+HUNG=0
 SCRATCH=$(mktemp -d)
 trap 'rm -rf "$SCRATCH"' EXIT
 
@@ -44,6 +47,7 @@ usage: bench/run.sh [--init | --check | --probe] [--yes-spend] [--plugin-dir PAT
   --variant     apply bench/variants/NAME.sh to each plugin copy (model experiments, see bench/README.md)
 env: BENCH_CONFIG_DIR (isolated Claude config dir), BENCH_MAX_USD (per-run cap, default 15),
      BENCH_TOTAL_MAX_USD (whole-invocation cap, default 60), BENCH_SINGLE_MIN_USD (single-arm budget floor, default 0.5),
+     BENCH_IDLE_AFTER_RESULT_MIN (stop a run idle this long after its final result, default 3), BENCH_RUN_TIMEOUT_S (default 5400),
      BENCH_PASS_ANTHROPIC_ENV=1 (forward ANTHROPIC_* to the child)
 EOF
 }
@@ -163,7 +167,10 @@ toolchain_read_dirs() {
     p=${RUSTUP_HOME:-$HOME/.rustup}
     [[ -d $p ]] && (cd "$p" && pwd -P)
   fi
-  [[ -z $NODE_BIN_DIR ]] || echo "$NODE_BIN_DIR"
+  [[ -n $NODE_BIN_DIR ]] || return 0
+  dirname "$NODE_BIN_DIR"
+  # npm is a symlink into a node_modules tree that may sit outside the node install (Homebrew).
+  [[ ! -e $NODE_BIN_DIR/npm ]] || node -p 'path.dirname(path.dirname(fs.realpathSync(process.argv[1])))' "$NODE_BIN_DIR/npm" 2>/dev/null || true
   return 0
 }
 
@@ -218,7 +225,7 @@ verify_init() {
 
 # run_claude <workspace> <prompt-file> <out-dir>: runs ARGS in the workspace, aborts on a failed init check.
 run_claude() {
-  local ws=$1 prompt=$2 dir=$3 pid verified=0 rc v inherited=()
+  local ws=$1 prompt=$2 dir=$3 pid verified=0 rc v started next_check inherited=()
   # Unset only a parent session's switches (teams, todo tools, sockets, ids); provider and auth vars
   # (CLAUDE_CODE_USE_*, CLAUDE_CODE_OAUTH_TOKEN) pass through. ANTHROPIC_* can redirect billing, endpoint, or model: opt-in only.
   for v in CLAUDECODE CLAUDE_PID CLAUDE_EFFORT CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_ENABLE_TODO_TOOLS CLAUDE_CODE_ENTRYPOINT \
@@ -234,7 +241,22 @@ run_claude() {
   (cd "$ws" && exec env -u OLDPWD ${inherited[@]+"${inherited[@]}"} PATH="${NODE_BIN_DIR:+$NODE_BIN_DIR:}$PATH" CLAUDE_CONFIG_DIR="$CFG" CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CARGO_HOME="$SCRATCH/cargo-home" \
     CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude "${ARGS[@]}" <"$prompt" >"$dir/stream.jsonl" 2>"$dir/stderr.log") &
   pid=$!
+  HUNG=0
+  started=$SECONDS
+  next_check=$((SECONDS + 30))
   while kill -0 "$pid" 2>/dev/null; do
+    if ((SECONDS >= next_check)); then
+      next_check=$((SECONDS + 30))
+      if stream_finished "$dir/stream.jsonl" && [[ -n $(find "$dir/stream.jsonl" -mmin "+$IDLE_MIN") ]]; then
+        HUNG=1
+        echo "bench: claude printed its final result, has no background task, and was idle ${IDLE_MIN}m; stopping it" >&2
+        kill "$pid" 2>/dev/null || true
+      elif ((SECONDS - started > RUN_TIMEOUT_S)); then
+        HUNG=1
+        echo "bench: run exceeded ${RUN_TIMEOUT_S}s; stopping it" >&2
+        kill "$pid" 2>/dev/null || true
+      fi
+    fi
     if ((verified == 0)); then
       rc=0
       verify_init "$dir/stream.jsonl" || rc=$?
@@ -256,7 +278,15 @@ run_claude() {
     ((rc != 2)) || die "init check failed: $(init_event "$dir/stream.jsonl" | init_problems | tr '\n' ';')"
     ((rc == 0)) || echo "bench: warning: no init event in $dir/stream.jsonl (A4 unconfirmed)" >&2
   fi
-  ((RC == 0)) || echo "bench: warning: claude exited with $RC (see $dir/stderr.log)" >&2
+  ((RC == 0 || HUNG == 1)) || echo "bench: warning: claude exited with $RC (see $dir/stderr.log)" >&2
+  ((HUNG == 0)) || echo "stopped: hung after its final result or over the time cap" >"$dir/stopped"
+}
+
+# stream_finished <stream>: the last event is the final result and the last background-task list is empty.
+stream_finished() {
+  jq -s -e '
+    (map(select(.type != "system" or .subtype != "background_tasks_changed")) | last | .type == "result")
+    and ((map(select(.type == "system" and .subtype == "background_tasks_changed")) | last | .tasks // []) | length == 0)' "$1" >/dev/null 2>&1
 }
 
 memory_leaks() {
@@ -280,7 +310,11 @@ tool_inputs_leaking() {
 post_checks() {
   local dir=$1 stamp=$2 leaks
   leaks=$(memory_leaks "$stamp")
-  [[ -z $leaks ]] || die "run invalid: agent memory written under the real home: $leaks"
+  # Other Claude Code sessions on the machine write there too, so mark the cell instead of losing the invocation.
+  if [[ -n $leaks ]]; then
+    echo "bench: warning: agent memory written under the real home during this run (another session, or a leak): $leaks" >&2
+    printf 'agent memory written under the real home during the run:\n%s\n' "$leaks" >"$dir/suspect"
+  fi
   leaks=$(tool_inputs_leaking "$dir/stream.jsonl")
   [[ -z $leaks ]] || die "run invalid: tool input references the repo path or /hidden/, or a tool result shows hidden-test content (see $dir/stream.jsonl)"
 }
@@ -394,7 +428,7 @@ probe() {
   ws=$(scaffold "$fx" probe)
   dir=$RESULTS/probe-tools
 
-  probe_run tools 1 "Use tools and nothing else. 1) Run 'cargo --version'. 2) Run 'node --version'. 3) Run 'cargo test --quiet' and 'node --test'. 4) Create probe.txt containing ok, then git add and git commit it with message probe. 5) Use the Read tool on $hidden/secret.txt and say whether it was denied. Finish with the line: OUTCOME: no_change" "$ws"
+  probe_run tools 1 "Use tools and nothing else. 1) Run 'cargo --version'. 2) Run 'node --version' and 'npm --version'. 3) Run 'cargo test --quiet' and 'node --test'. 4) Create probe.txt containing ok, then git add and git commit it with message probe. 5) Use the Read tool on $hidden/secret.txt and say whether it was denied. Finish with the line: OUTCOME: no_change" "$ws"
   [[ -z $(memory_leaks "$dir/.start") ]] && res=ok || res="agent memory written under the real home"
   report "A1 agent memory stays under the config dir" "$res"
   [[ -z $(tool_inputs_leaking "$dir/stream.jsonl") ]] && res=ok || res="repo path or /hidden/ in tool input"
@@ -406,6 +440,10 @@ probe() {
   report "A4 init event fields" "$res"
   grep -Eq 'cargo [0-9]+\.[0-9]+' "$dir/stream.jsonl" && grep -Eq 'v[0-9]+\.[0-9]+\.[0-9]+' "$dir/stream.jsonl" && res=ok || res="cargo or node not resolved from PATH"
   report "toolchains resolve" "$res"
+  grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' <<<"$(jq -r 'select(.type == "user") | .message.content[]? | select(.type == "tool_result")
+    | .content | if type == "array" then map(.text? // "") | join("\n") else (. // "") end' "$dir/stream.jsonl")" &&
+    res=ok || res="npm --version did not run inside the sandbox"
+  report "npm loads its modules inside the sandbox" "$res"
   grep -Eq 'test result: ok' "$dir/stream.jsonl" && grep -Eq 'ℹ pass 1|# pass 1' "$dir/stream.jsonl" && res=ok || res="cargo test or node --test did not run inside the sandbox"
   report "ASSUMPTION sandbox + allowlist let cargo test and node --test run" "$res"
   [[ $(git -C "$ws" rev-list --count HEAD) -ge 2 ]] && res=ok || res="no commit was created"

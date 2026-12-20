@@ -210,11 +210,11 @@ rmdir "$HERE/results" 2>/dev/null || true
 if (
   source "$HERE/score.sh"
   f=$(mktemp "$T/cells.XXXXXX")
-  printf '%s\n' $'rust-bug\tchain\tpass\tok\t0.3\t1000\t3' $'rust-bug\tchain\tfail\tok\t0.1\t3000\t5' \
-    $'rust-bug\tchain\tpass\tFAIL(none!=changed)\tn/a\tn/a\tn/a' $'rust-bug\tsingle\tpass\tok\t0.02\t500\t20' >"$f"
+  printf '%s\n' $'rust-bug\tchain\tpass\tok\t0.3\t1000\t3\tfull' $'rust-bug\tchain\tfail\tok\t0.1\t3000\t5\tpartial' \
+    $'rust-bug\tchain\tpass\tFAIL(none!=changed)\tn/a\tn/a\tn/a\tfull' $'rust-bug\tsingle\tpass\tok\t0.02\t500\t20\tn/a' >"$f"
   out=$(cells "$f")
-  [[ $(sed -n 1p <<<"$out" | tr -s ' ') == "rust-bug chain 2/3 2/3 0.200 (0.100-0.300) 2.0k 4.0" ]] &&
-    [[ $(sed -n 2p <<<"$out" | tr -s ' ') == "rust-bug single 1/1 1/1 0.020 (0.020-0.020) 0.5k 20.0" ]]
+  [[ $(sed -n 1p <<<"$out" | tr -s ' ') == "rust-bug chain 2/3 2/3 0.200 (0.100-0.300) 2.0k 4.0 2/3" ]] &&
+    [[ $(sed -n 2p <<<"$out" | tr -s ' ') == "rust-bug single 1/1 1/1 0.020 (0.020-0.020) 0.5k 20.0 n/a" ]]
 ); then echo "PASS  score aggregates runs into mean and range per cell"; else echo "FAIL  per-cell aggregation"; FAILS=1; fi
 expect_fail "--runs 0 is refused" - "$HERE/run.sh" --runs 0
 sed -n '/^single_budget()/,/^}/p' "$HERE/run.sh" >"$T/single-budget.sh"
@@ -223,5 +223,30 @@ if (
   SINGLE_MIN_USD=0.5
   [[ $(single_budget 0.035) == 0.5000 && $(single_budget 1.2) == 1.2000 ]]
 ); then echo "PASS  the single-arm budget is the chain cost, raised to the floor"; else echo "FAIL  single-arm budget floor"; FAILS=1; fi
+
+spawn() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Agent","input":{"subagent_type":"dev-agents:%s"}}]}}\n' "$@"; }
+spawn developer critic code-reviewer >"$T/full.jsonl"
+spawn developer critic >"$T/partial.jsonl"
+if (
+  source "$HERE/score.sh"
+  [[ $(chain_fidelity "$T/full.jsonl") == full && $(chain_fidelity "$T/partial.jsonl") == partial ]] &&
+    [[ $(chain_stages "$T/full.jsonl") == code-reviewer,critic,developer ]]
+); then echo "PASS  a chain run is full only when the critic and code-reviewer both ran"; else echo "FAIL  chain fidelity"; FAILS=1; fi
+
+sed -n '/^stream_finished()/,/^}/p' "$HERE/run.sh" >"$T/finished.sh"
+result='{"type":"result","subtype":"success"}'
+bg() { printf '{"type":"system","subtype":"background_tasks_changed","tasks":%s}\n' "$1"; }
+{ echo "$result"; bg '[]'; } >"$T/done.jsonl"
+{ echo "$result"; bg '[{"task_id":"a"}]'; } >"$T/waiting.jsonl"
+{ echo "$result"; echo '{"type":"assistant"}'; } >"$T/resumed.jsonl"
+if (
+  # shellcheck source=/dev/null
+  source "$T/finished.sh"
+  stream_finished "$T/done.jsonl" && ! stream_finished "$T/waiting.jsonl" && ! stream_finished "$T/resumed.jsonl"
+); then echo "PASS  a run counts as finished only after its final result with no background task"; else echo "FAIL  hang detection"; FAILS=1; fi
+
+if grep -q 'die "run invalid: agent memory' "$HERE/run.sh"; then
+  echo "FAIL  an agent-memory write from another session still aborts the invocation"; FAILS=1
+else echo "PASS  an agent-memory write marks the cell suspect instead of aborting"; fi
 
 exit "$FAILS"
