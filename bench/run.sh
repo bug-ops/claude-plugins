@@ -72,7 +72,8 @@ check_config() {
   [[ -d $CFG ]] || die "no bench config dir at $CFG; run: bench/run.sh --init"
   refuse_real_config_dir
   [[ -f $CFG/$SENTINEL ]] || die "$CFG has no $SENTINEL marker, so it is not a bench-created dir; nothing was deleted. Use --init on a fresh path"
-  for d in agent-memory projects teams tasks todos; do rm -rf "${CFG:?}/$d"; done
+  for d in agent-memory projects teams tasks todos skills/synced; do rm -rf "${CFG:?}/$d"; done
+  rmdir "$CFG/skills" 2>/dev/null || true
   for d in agents skills CLAUDE.md; do
     [[ ! -e $CFG/$d ]] || die "$CFG/$d exists; the bench config dir must stay pristine"
   done
@@ -128,18 +129,33 @@ scaffold() {
 }
 
 # ASSUMPTION: the documented sandbox keys also take effect under `claude -p`; failIfUnavailable aborts the run otherwise.
+# With blockReadsOutsideWorkingDirectories the sandbox also denies toolchain dirs (seen: ~/.rustup, ~/.cargo/bin) and
+# version-manager shims (mise) fail to scan their installs, so re-allow cargo's and rustup's dirs and run the real node.
+toolchain_read_dirs() {
+  local p
+  if p=$(command -v cargo 2>/dev/null); then
+    dirname "$p"
+    p=${RUSTUP_HOME:-$HOME/.rustup}
+    [[ -d $p ]] && (cd "$p" && pwd -P)
+  fi
+  [[ -z $NODE_BIN_DIR ]] || echo "$NODE_BIN_DIR"
+  return 0
+}
+
 write_sandbox_settings() {
   local home
   home=$(cd "$HOME" && pwd -P)
   mkdir -p "$SCRATCH/cargo-home"
-  jq -n --arg repo "$REPO_DIR" --arg home "$home" --arg cargo "$SCRATCH/cargo-home" '{
+  toolchain_read_dirs | sort -u | jq -R . | jq -s . >"$SCRATCH/allow-read.json"
+  jq -n --arg repo "$REPO_DIR" --arg home "$home" --arg cargo "$SCRATCH/cargo-home" --slurpfile allow "$SCRATCH/allow-read.json" '{
     sandbox: {
       enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false,
       filesystem: {denyRead: [$repo, ($home + "/.ssh"), ($home + "/.aws"), ($home + "/.gnupg"), ($home + "/.claude"), ($home + "/.claude.json")],
-                   allowWrite: [$cargo]},
+                   allowRead: $allow[0], allowWrite: [$cargo]},
       network: {allowedDomains: []}
     },
-    permissions: {blockReadsOutsideWorkingDirectories: true}
+    permissions: {blockReadsOutsideWorkingDirectories: true},
+    syncClaudeAiSkills: false
   }' >"$SCRATCH/settings.json"
 }
 
@@ -161,6 +177,7 @@ init_problems() {
     def names: map(if type == "object" then .name else . end | tostring);
     ((.plugins // []) | map(select(.source != "dev-agents@inline" and (.source | endswith("@builtin") | not))) | names | map("unexpected plugin: " + .))
     + ((.agents // []) | names | map(select(contains(":") and (startswith("dev-agents:") | not))) | map("unexpected agent: " + .))
+    + ((.skills // []) | names | map(select(contains(":") and (startswith("dev-agents:") | not))) | map("unexpected skill: " + .))
     + (if ((.mcp_servers // []) | length) > 0 then ["MCP servers are loaded"] else [] end)
     | .[]'
 }
@@ -189,7 +206,7 @@ run_claude() {
   fi
   : >"$dir/stream.jsonl"
   # The 10-minute default stops background subagents still running after the lead's final turn.
-  (cd "$ws" && exec env -u OLDPWD ${inherited[@]+"${inherited[@]}"} CLAUDE_CONFIG_DIR="$CFG" CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CARGO_HOME="$SCRATCH/cargo-home" \
+  (cd "$ws" && exec env -u OLDPWD ${inherited[@]+"${inherited[@]}"} PATH="${NODE_BIN_DIR:+$NODE_BIN_DIR:}$PATH" CLAUDE_CONFIG_DIR="$CFG" CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CARGO_HOME="$SCRATCH/cargo-home" \
     CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude "${ARGS[@]}" <"$prompt" >"$dir/stream.jsonl" 2>"$dir/stderr.log") &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
@@ -398,6 +415,7 @@ done
 case $ARM in chain | single | both) ;; *) die "--arm must be chain, single, or both" ;; esac
 [[ -f $PLUGIN_SRC/.claude-plugin/plugin.json ]] || die "not a plugin directory: $PLUGIN_SRC"
 
+NODE_BIN_DIR=$(node -p 'require("path").dirname(process.execPath)' 2>/dev/null) || NODE_BIN_DIR=
 RESULTS=$BENCH_DIR/results/$(date +%Y-%m-%dT%H-%M-%S)
 require_tools
 if [[ $MODE == init ]]; then init_config; exit 0; fi

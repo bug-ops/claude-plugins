@@ -57,6 +57,16 @@ plugin_list_case() { # <name> <expect_ok|expect_fail> <plugin list json>
 plugin_list_case "check ignores built-in plugins" expect_ok '[{"id":"cc-plugin-privacy@builtin","scope":"user","enabled":true}]'
 plugin_list_case "check refuses an installed plugin" expect_fail '[{"id":"cc-plugin-privacy@builtin"},{"id":"dev-agents@claude-dev-agents"}]'
 
+mkdir -p "$fresh/skills/synced/org/pdf"
+BENCH_CONFIG_DIR=$fresh expect_ok "check wipes account-synced skills" "$HERE/run.sh" --check
+[[ ! -e $fresh/skills ]] || { echo "FAIL  synced skills survived the check"; FAILS=1; }
+
+sed -n '/^init_problems()/,/^}/p' "$HERE/run.sh" >"$T/init-problems.sh"
+if (
+  source "$T/init-problems.sh"
+  [[ $(echo '{"skills":["anthropic-skills:pdf","dev-agents:stack","verify"]}' | init_problems) == "unexpected skill: anthropic-skills:pdf" ]]
+); then echo "PASS  the init check flags a skill from outside the plugin"; else echo "FAIL  a foreign skill passes the init check"; FAILS=1; fi
+
 hidden_case() { # <name> <expected> <line appended to the fixed source, or empty>
   local label=$1 expected=$2 hook=$3
   if (
