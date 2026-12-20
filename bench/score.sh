@@ -149,10 +149,24 @@ usage_table() {
   bash "$USAGE_SUMMARY" "${logs[@]}"
 }
 
-print_row() { printf '%-18s %-7s %-6s %-30s %-9s %-9s %-6s %-7s %-9s %s\n' "$@"; }
+print_row() { printf '%-18s %-7s %-6s %-30s %-9s %-9s %-6s %-7s %-9s %-8s %s\n' "$@"; }
+
+# chain_stages <stream>: the specialist roles the lead spawned, sorted and comma-separated.
+chain_stages() {
+  jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and (.name == "Agent" or .name == "Task"))
+    | .input.subagent_type // empty' "$1" 2>/dev/null | sed 's/^dev-agents://' | sort -u | paste -sd, - || true
+}
+
+# chain_fidelity <stream>: full when both review gates (critic and code-reviewer) ran; a variant that changes
+# a gate's model is only exercised in a full run.
+chain_fidelity() {
+  local stages
+  stages=",$(chain_stages "$1"),"
+  if [[ $stages == *,critic,* && $stages == *,code-reviewer,* ]]; then echo full; else echo partial; fi
+}
 
 row() {
-  local d=$1 problem name task arm ws work stream cost tokens turns rounds fnd ref outcome diff hidden
+  local d=$1 problem name task arm ws work stream cost tokens turns rounds fnd ref outcome diff hidden chain=n/a
   name=$(basename "$d")
   task=${name%-*}
   arm=${name##*-}
@@ -176,6 +190,7 @@ row() {
   fnd=n/a
   if [[ $arm == chain ]]; then
     rounds=$(review_rounds "$work")
+    chain=$(chain_fidelity "$stream")
     fnd=$(findings "$task" "$work")
     keep_usage "$task" "$work"
     DISPOSITIONS+=("$task" "$(dispositions "$work")")
@@ -185,8 +200,11 @@ row() {
   diff="$("${GIT[@]}" -C "$work" diff --numstat bench-scaffold "${EXCLUDE[@]}" | numstat_sum) vs ref $ref"
   hidden=$(hidden_pass "$task" "$work")
   rm -rf "$work"
-  print_row "$task" "$arm" "$hidden" "$outcome" "$cost" "$tokens" "$turns" "$rounds" "$fnd" "$diff"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$task" "$arm" "$hidden" "$outcome" "$cost" "$tokens" "$turns" >>"$CELLS"
+  print_row "$task" "$arm" "$hidden" "$outcome" "$cost" "$tokens" "$turns" "$rounds" "$fnd" "$chain" "$diff"
+  [[ $arm != chain ]] || echo "  stages: $(chain_stages "$stream")"
+  [[ ! -f $d/suspect ]] || echo "  suspect: $(tr '\n' ' ' <"$d/suspect")"
+  [[ ! -f $d/stopped ]] || echo "  $(cat "$d/stopped")"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$task" "$arm" "$hidden" "$outcome" "$cost" "$tokens" "$turns" "$chain" >>"$CELLS"
 }
 
 # cells <file>: mean and range per task and arm over the runs, from the tab-separated rows row() appends.
@@ -194,14 +212,15 @@ cells() {
   sort -t $'\t' -k1,1 -k2,2 "$1" | awk -F '\t' '
     function flush() {
       if (key == "") return
-      printf "%-18s %-7s %-7s %-7s %-24s %-10s %s\n", t, a, hp "/" n, ok "/" n,
+      printf "%-18s %-7s %-7s %-7s %-24s %-10s %-6s %s\n", t, a, hp "/" n, ok "/" n,
         (cn ? sprintf("%.3f (%.3f-%.3f)", cs / cn, cmin, cmax) : "n/a"),
-        (kn ? sprintf("%.1fk", ks / kn / 1000) : "n/a"), (un ? sprintf("%.1f", us / un) : "n/a")
+        (kn ? sprintf("%.1fk", ks / kn / 1000) : "n/a"), (un ? sprintf("%.1f", us / un) : "n/a"),
+        (a == "chain" ? fu "/" n : "n/a")
     }
     {
       k = $1 SUBSEP $2
-      if (k != key) { flush(); key = k; t = $1; a = $2; n = hp = ok = cn = cs = kn = ks = un = us = 0 }
-      n++; hp += ($3 == "pass"); ok += ($4 == "ok")
+      if (k != key) { flush(); key = k; t = $1; a = $2; n = hp = ok = cn = cs = kn = ks = un = us = fu = 0 }
+      n++; hp += ($3 == "pass"); ok += ($4 == "ok"); fu += ($8 == "full")
       if ($5 ~ /^[0-9.]+$/) { if (!cn || $5 < cmin) cmin = $5; if (!cn || $5 > cmax) cmax = $5; cn++; cs += $5 }
       if ($6 ~ /^[0-9]+$/) { kn++; ks += $6 }
       if ($7 ~ /^[0-9]+$/) { un++; us += $7 }
@@ -218,12 +237,13 @@ main() {
   # --runs writes run-<n>/<task>-<arm>; results from before it hold <task>-<arm> directly.
   for d in "$run"/run-*/*/ "$run"/*/; do [[ -f $d/workspace.path ]] && dirs+=("${d%/}"); done
   runs=$(find "$run" -mindepth 1 -maxdepth 1 -type d -name 'run-*' | wc -l | tr -d ' ')
-  print_row task arm hidden outcome usd tokens turns rounds conf/rej diff
+  print_row task arm hidden outcome usd tokens turns rounds conf/rej chain diff
   for d in "${dirs[@]}"; do row "$d"; done
-  echo "tokens = input + output (cache excluded); conf/rej = critic and reviewer findings matching the seeded defect vs not"
+  echo "tokens = input + output (cache excluded); conf/rej = critic and reviewer findings matching the seeded defect vs not;"
+  echo "chain = full when the critic and code-reviewer both ran (only full runs exercise a gate's model variant)"
   if ((runs > 1)); then
     printf '\nper cell over %s runs:\n' "$runs"
-    printf '%-18s %-7s %-7s %-7s %-24s %-10s %s\n' task arm hidden outcome "usd mean (range)" tokens turns
+    printf '%-18s %-7s %-7s %-7s %-24s %-10s %-6s %s\n' task arm hidden outcome "usd mean (range)" tokens turns full
     cells "$CELLS"
   else
     echo "one run per cell: indicative only (use --runs 3 for spread)"
