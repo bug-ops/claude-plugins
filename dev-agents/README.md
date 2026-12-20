@@ -882,6 +882,10 @@ claude
 
 Agent-team limitations that apply to the team skills: one team per session, no nested teams, teammates spawn only foreground subagents, in-process teammates are not restored by `/resume`, and permission prompts from teammates are answered in the lead session.
 
+### Agent memory
+
+Each agent's `memory:` scope decides which entries load into every spawn. `developer`, `testing-engineer`, `code-reviewer`, `critic`, `live-tester`, `researcher`, `arch-analyst`, and `security-analyst` use `local` memory (`.claude/agent-memory-local/`, this repository only, gitignored by `init-project`): their lessons are mostly about one codebase, and user-wide entries from other projects would be loaded and then ignored. `local` rather than `project` keeps memory writes out of the working tree, which team-develop's preflight requires to be clean. `architect`, `performance-engineer`, `security-maintenance`, `cicd-devops`, `debugger`, `sdd-orchestrator`, and `tech-writer` keep `user` memory. Entries carry stack and repository tags, and each agent keeps its memory under 4 KB (stack skill, Memory hygiene). Since Claude Code 2.1.348 memory is advisory, not instructions: put rules that must hold in `CLAUDE.md` or `.claude/rules/`. Entries the switched roles wrote under `user` scope stay in `~/.claude/agent-memory/` and are no longer loaded; move the ones worth keeping into the repository's `.claude/agent-memory-local/<agent>/` by hand.
+
 ## Hooks
 
 `hooks/hooks.json` ships five `PreToolUse` rules, implemented in `hooks/guard.sh`, that back role rules the prompts state, and two `SubagentStop` hooks: a handoff gate (`hooks/handoff-gate.sh`) and a token usage log (`hooks/usage-log.sh`), both described below. The prompt rule always applies; a hook backs it on a best-effort basis where the hook payload identifies the role.
