@@ -1,8 +1,8 @@
 ---
 name: developer
 description: Software developer for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects, specializing in idiomatic code, type-safe design, error handling, and daily feature implementation. Applies the project's language rules from the stack profile. Use PROACTIVELY for implementing features, writing business logic, and refactoring code.
-model: claude-sonnet-5-5
-effort: medium
+model: claude-sonnet-5-6
+effort: high
 memory: "local"
 experimental:
   cacheTtl: 1h

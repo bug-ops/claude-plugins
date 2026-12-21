@@ -141,7 +141,7 @@ if (
   cp -R "$HERE/../dev-agents/." "$copy/"
   source "$HERE/variants/lib.sh"
   source "$HERE/variants/critic-sonnet.sh" "$copy"
-  grep -q '^model: claude-sonnet-5-5$' "$copy/agents/09-critic.md" && ! grep -q '^model: claude-sonnet-5-5$' "$HERE/../dev-agents/agents/09-critic.md"
+  grep -q '^model: claude-sonnet-5-6$' "$copy/agents/09-critic.md" && ! grep -q '^model: claude-sonnet-5-6$' "$HERE/../dev-agents/agents/09-critic.md"
 ); then echo "PASS  a variant edits the copy, not the source"; else echo "FAIL  variant edited the source or not the copy"; FAILS=1; fi
 BENCH_CONFIG_DIR=$fresh expect_fail "an unknown variant is refused" - "$HERE/run.sh" --variant nope rust-bug
 BENCH_CONFIG_DIR=$fresh expect_fail "the variant helper library is not a variant" - "$HERE/run.sh" --variant lib rust-bug

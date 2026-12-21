@@ -18,12 +18,12 @@ Every paid invocation prints its worst-case spend and refuses to start without `
 
 **Credentials (A3, unconfirmed).** `claude auth status` passes in a fresh config dir, so credentials are shared with, or inherited from, your normal login: a separate `auth login` is not proven to isolate billing. Do not rely on `--yes-spend` alone to know which account pays. `ANTHROPIC_*` variables are not forwarded to the run unless `BENCH_PASS_ANTHROPIC_ENV=1`; the probe prints the `apiKeySource` it observed.
 
-Requirements: `claude` 2.1.325+, `jq`, `git`, `cargo`, and Node 22.18+ (TypeScript fixtures run with built-in type stripping, no dependencies). `cargo` resolves from the caller's `PATH`; `node` resolves to the real binary behind the caller's `PATH` (see Isolation); `run.sh` records `command -v cargo node git` in the results. Run the bench with no other Claude Code session open: self-check 3 cannot tell a concurrent session's agent-memory writes from a leak, so such a write marks the cell suspect (`score.sh` prints a `suspect:` line under it) instead of aborting the invocation, and `run.sh` warns at start.
+Requirements: `claude` 2.1.354+, `jq`, `git`, `cargo`, and Node 22.18+ (TypeScript fixtures run with built-in type stripping, no dependencies). `cargo` resolves from the caller's `PATH`; `node` resolves to the real binary behind the caller's `PATH` (see Isolation); `run.sh` records `command -v cargo node git` in the results. Run the bench with no other Claude Code session open: self-check 3 cannot tell a concurrent session's agent-memory writes from a leak, so such a write marks the cell suspect (`score.sh` prints a `suspect:` line under it) instead of aborting the invocation, and `run.sh` warns at start.
 
 ## Arms
 
 - **chain**: `/dev-agents:team-develop <task>` with `chain-preamble.md` appended to the system prompt (no questions, stop after the local commit, print an `OUTCOME:` line). The preamble also requires the lead to run every stage of the chain it chose (critic, tester, and reviewer included, never doing a stage's work itself) and to pass every spawned specialist one line: one command per Bash call, no pipes, `;`, `&&`, or `git -C`, and Read/Grep/Glob for reading and searching files. Budget: `BENCH_MAX_USD` (default 15).
-- **single**: `--agent dev-agents:developer` with the `Agent` tool denied and the same task text. Budget: the chain arm's measured `total_cost_usd` (matched budget via `--max-budget-usd`; if the cap is not exact the probe reports it), raised to `BENCH_SINGLE_MIN_USD` (default 0.5) so that a very cheap chain run does not stop the single arm on its first turn.
+- **single**: `--agent dev-agents:developer` with the `Agent` tool denied and the same task text. Budget: the chain arm's measured `total_cost_usd` (matched budget via `--max-budget-usd`; if the cap is not exact the probe reports it), raised to `BENCH_SINGLE_MIN_USD` (default 0.5) so that a very cheap chain run does not stop the single arm on its first turn. `run.sh` passes the developer's frontmatter `effort` via `--effort`, because `--agent` takes the model but not the effort from the agent definition.
 
 Every arm gets its own fresh `mktemp -d` workspace scaffolded from `tasks/<task>/fixture/` with a repo-local git identity; arms never share a workspace. Workspaces stay in `$TMPDIR` for scoring; delete them with `rm -rf $(cat bench/results/*/run-*/*/workspace.path)`.
 
@@ -71,6 +71,7 @@ Each task has `task.md` (asks for the final `OUTCOME: changed|no_change|blocked`
 | `tester-haiku` | testing-engineer on Haiku | #121 cheaper model for validation |
 | `best-of-2` | performance chain runs two candidate implementations in worktrees and keeps the one perf measures best | #71 best-of-N |
 | `all-haiku` | every agent on Haiku, so the single arm follows too | cheap reruns of the Haiku baseline |
+| `effort-medium` | developer and debugger at `effort: medium` instead of `high`, same models | control for the move of both to `high` |
 
 Model variants compare models, so run them with the pinned models: do not set `CLAUDE_CODE_SUBAGENT_MODEL` or `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, which override every agent's `model:` and make the variant a no-op, and keep the lead off Haiku (the Haiku baseline in #75 showed a Haiku lead skipping chain stages). Compare each variant with the base on the same tasks and in the same session, chain arm only, three runs per cell:
 

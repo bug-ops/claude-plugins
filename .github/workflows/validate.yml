@@ -21,7 +21,7 @@ jobs:
           node-version: 22
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code@2.1.339
+        run: npm install -g @anthropic-ai/claude-code@2.1.354
 
       - name: Validate plugin manifest and components
         run: |

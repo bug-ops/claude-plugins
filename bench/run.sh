@@ -142,6 +142,14 @@ stage_plugin() {
   echo "$d"
 }
 
+# agent_effort <plugin-copy> <agent file stem>: `--agent` takes the model from the definition but not its effort.
+agent_effort() {
+  local e
+  e=$(sed -n '2,/^---$/s/^effort: //p' "$1/agents/$2.md")
+  [[ -n $e ]] || die "agents/$2.md sets no effort"
+  echo "$e"
+}
+
 scaffold() {
   local fixture=$1 name=$2 ws
   ws=$(mktemp -d)
@@ -324,7 +332,7 @@ result_cost() {
 }
 
 run_arm() {
-  local task=$1 arm=$2 budget=$3 dir ws plugin stamp
+  local task=$1 arm=$2 budget=$3 dir ws plugin stamp effort
   dir=$RESULTS/run-$RUN_NO/$task-$arm
   mkdir -p "$dir"
   ws=$(scaffold "$BENCH_DIR/tasks/$task/fixture" "$task")
@@ -337,7 +345,8 @@ run_arm() {
       printf '/dev-agents:team-develop %s\n' "$(cat "$BENCH_DIR/tasks/$task/task.md")" >"$dir/prompt.txt"
       ;;
     single)
-      ARGS+=(--agent dev-agents:developer --disallowed-tools "Agent,AskUserQuestion")
+      effort=$(agent_effort "$plugin" 02-developer)
+      ARGS+=(--agent dev-agents:developer --effort "$effort" --disallowed-tools "Agent,AskUserQuestion")
       printf '%s\n\n%s\n' "$(cat "$BENCH_DIR/tasks/$task/task.md")" "$SINGLE_NOTE" >"$dir/prompt.txt"
       ;;
     *) die "unknown arm: $arm" ;;

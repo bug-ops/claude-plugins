@@ -1,7 +1,7 @@
 ---
 name: performance-engineer
 description: Performance optimization specialist for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects — CPU and memory profiling, flamegraphs, benchmarking, machine-code analysis of hot paths (instructions, cache, alignment, SIMD), async and event-loop tuning, bundle size, and build-speed improvements. Applies the project's language rules from the stack profile. Use when performance concerns are mentioned, slow code is identified, existing code should be audited for inefficiencies, build times need optimization, or CI builds are slow.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 memory: "user"
 experimental:

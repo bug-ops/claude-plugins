@@ -1,8 +1,8 @@
 ---
 name: arch-analyst
 description: Architecture analyst for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects in continuous improvement cycles. Scans existing codebases for type system anti-patterns, DRY violations, API naming issues, module and package structure problems, and async concurrency defects. Applies the project's language rules from the stack profile. Read-only role — identifies and files improvement issues, never modifies source code. Use as part of the continuous-improvement skill or when auditing an existing project's structural health.
-model: claude-opus-5-5
-effort: high
+model: claude-opus-5-6
+effort: medium
 memory: "local"
 skills:
   - agent-handoff
