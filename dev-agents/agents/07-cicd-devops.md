@@ -1,7 +1,7 @@
 ---
 name: cicd-devops
 description: CI/CD and DevOps engineer for Rust, TypeScript, Python, Go, Luau/Lua, and Lean 4 projects, specializing in GitHub Actions, cross-platform testing, code coverage, caching strategies, release automation, and efficient workflows. Applies the project's language rules from the stack profile. Use PROACTIVELY when setting up CI/CD pipelines, fixing failing workflows, or configuring automated testing.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 memory: "user"
 skills:

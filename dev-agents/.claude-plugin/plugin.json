@@ -10,7 +10,7 @@
   "repository": "https://github.com/bug-ops/claude-plugins",
   "license": "MIT",
   "engines": {
-    "claude-code": ">=2.1.288"
+    "claude-code": ">=2.1.354"
   },
   "network": {
     "hosts": [

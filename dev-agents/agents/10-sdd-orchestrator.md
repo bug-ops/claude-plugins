@@ -10,7 +10,7 @@ description: >
   breakdown of existing code.
   Also use for "/sdd init", "/sdd specify", "/sdd plan", "/sdd tasks", "/sdd review".
   Works in any language.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 memory: "user"
 color: pink

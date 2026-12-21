@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking**: the plugin requires Claude Code 2.1.354+ (`engines` was `>=2.1.288`), the minimum recommended for Opus 5.6 and Sonnet 5.6.
+- Opus agents (architect, critic, security-maintenance, arch-analyst, security-analyst): model `claude-opus-5-5` → `claude-opus-5-6`. Opus 5.6 requires 30-day data retention, so zero-data-retention organizations need Anthropic's approval or a model override.
+- Sonnet agents (the other 10): model `claude-sonnet-5-5` → `claude-sonnet-5-6`.
+- `developer` and `debugger`: `effort` `medium` → `high`; `arch-analyst`: `high` → `medium`, following Anthropic's published effort measurements on the 5.5 models.
+- `bench` variants `critic-sonnet` and `reviewer-opus` use the 5.6 models.
+- `bench` variant `effort-medium` runs developer and debugger at `medium` as the control for their move to `high`.
+- CI validates with Claude Code 2.1.354, the new floor.
+
 ### Fixed
 
+- `bench/run.sh`: the single arm passes the developer's `effort` to `--agent`, which ignores the one in the agent definition and ran at the model default.
 - `bench`: the chain preamble requires every stage of the chosen chain and one command per Bash call, `score.sh` marks chain runs `full` or `partial` and lists the spawned roles, runs hung after their final result are stopped, other sessions' agent-memory writes mark a cell suspect instead of aborting, the allowlist gains cargo check commands, and npm's package dir is readable in the sandbox. (#141)
 
 ## [3.16.0] - 2026-12-20
