@@ -1,6 +1,6 @@
 {
   "name": "dev-agents",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Language-agnostic development agents and skills for Claude Code, with Rust, TypeScript, Python, Go, Luau/Lua (including Roblox), and Lean 4 stack profiles: 15 specialist agents (architect, developer, testing, performance, security, reviewer, CI/CD, debugger, critic, SDD, live-tester, tech-writer, researcher, architecture and security analysts) that load per-language rules from the stack skill, team-develop and team-debug agent-team orchestration, a read-only continuous-improvement cycle that also runs headless, real-terminal driving of TUI, REPL, and interactive debugger sessions through the Rex terminal (tmux fallback), Rust 1.89-1.100 API reference, handoff protocol, spec-driven development pipeline with opt-in Lean 4 formal verification of requirements (oracle, human-approved statements, mechanical proof gate), and rust-analyzer, typescript-language-server, Python (basedpyright, pyright, ty, or pyrefly), gopls, luau-lsp, lua-language-server, and Lean (lake serve) LSP integration.",
   "author": {
     "name": "Andrei G",
