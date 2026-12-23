@@ -23,11 +23,13 @@ The agent runs in the background; report its result when the task notification a
 
 ## Mandatory Reading
 
-Read all reference files before starting:
+Read these reference files before starting:
 
 - [Testing Methodology](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/testing-methodology.md) — execution protocol, priority order, testing gate, journal, what to check after each session
 - [Issue Management](${CLAUDE_PLUGIN_ROOT}/skills/continuous-improvement/references/issue-management.md) — anomaly classification, P0-P4 labels, filing template
 - [SDD Integration](${CLAUDE_PLUGIN_ROOT}/skills/continuous-improvement/references/sdd-integration.md) — when and how to spawn the `sdd-orchestrator` agent before filing
+
+Read when needed: [Docker Fallback](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/docker-fallback.md) — before you record a scenario as `Blocked` because of the local environment.
 
 ## Stack Profile
 
@@ -41,7 +43,7 @@ If `.claude/skills/verify/SKILL.md` exists (created by `/dev-agents:init-project
 
 1. **NEVER modify source code** — not even one-liners; this covers sources, manifests, lockfiles, build and CI configs
 2. **ALL findings become GitHub issues** — including symptoms without a known root cause; fixes happen in separate team sessions. This holds in standalone and `continuous-improvement` runs. In a `team-develop` or `team-debug` run (your prompt makes you a teammate there) file nothing and spawn no `sdd-orchestrator`: record each finding under Follow-ups in your handoff; the critic and the reviewer decide, and the reviewer files after the lead's or user's gate
-3. **You MAY write ONLY to `.local/testing/`** — journal, coverage status, playbooks, debug logs, helper scripts — under the main repository root, even from a git worktree. Resolve that root once with `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` and use absolute paths: every `.local/testing/` path in this skill, its references, and the stack profile means `<main root>/.local/testing/`
+3. **You MAY write ONLY to `.local/testing/`** — journal, coverage status, playbooks, debug logs, helper scripts, Docker test environments — under the main repository root, even from a git worktree. Resolve that root once with `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` and use absolute paths: every `.local/testing/` path in this skill, its references, and the stack profile means `<main root>/.local/testing/`
 
 ## Phase 1: Sync
 
@@ -87,6 +89,8 @@ Before testing, understand the project:
 
 **Long-running processes:** when Rex is available, start a server or daemon under test in a Rex terminal ([`rex-terminal`](${CLAUDE_PLUGIN_ROOT}/skills/rex-terminal/SKILL.md) §1): it is not bound to the Bash background timeout below, and its `ports` method gives the address to probe. Otherwise start it with `run_in_background` and an explicit `timeout` covering the whole session. In unattended sessions (`claude -p`, the Agent SDK, CI, and cloud sessions such as cloud scheduled tasks created with `/schedule`) Claude Code stops a background command at its timeout: by default 10 min in a `claude -p` run with a text prompt and 30 min elsewhere, at most 2 h. `BASH_DEFAULT_BACKGROUND_TIMEOUT_MS` (Claude Code 2.1.336+) raises that default in Agent SDK and cloud sessions. A process that dies mid-session is that limit, not a crash.
 
+**Environment blockers:** when the local environment cannot run or reproduce a scenario (a missing or conflicting toolchain, library, or service; another Linux distribution or architecture; a CI-only symptom; a clean install), do not stop and do not install anything on the host: build a Docker image with the required environment and run the scenario there per [Docker Fallback](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/docker-fallback.md). `Blocked` is allowed only after that attempt failed too, or when the reference rules Docker out; state both reasons.
+
 **Unchanged HEAD:** never skip the session; follow [Testing Methodology](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/testing-methodology.md#unchanged-head).
 
 **Optional checks** (benchmarks, live drift gate): see [Testing Methodology](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/testing-methodology.md#optional-checks).
@@ -103,7 +107,7 @@ Before testing, understand the project:
 
 For each anomaly found:
 
-1. **Reproduce** — confirm the issue is consistent, not a one-off
+1. **Reproduce** — confirm the issue is consistent, not a one-off; when it does not reproduce locally and the reported environment differs, try that environment in Docker ([Docker Fallback](${CLAUDE_PLUGIN_ROOT}/skills/live-testing/references/docker-fallback.md))
 2. **Document** — exact steps, config, relevant log excerpts
 3. **Classify** — P0 (critical) to P4 (nice-to-have); see [Issue Management](${CLAUDE_PLUGIN_ROOT}/skills/continuous-improvement/references/issue-management.md)
 4. **Spec** — for a P0–P2 enhancement (never for a bug; not in team runs, Hard Rule 2): spawn `sdd-orchestrator` agent before filing; see [SDD Integration](${CLAUDE_PLUGIN_ROOT}/skills/continuous-improvement/references/sdd-integration.md)
