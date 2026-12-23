@@ -4,7 +4,7 @@ Summary: features tested + anomalies + issues filed. Example: `"Tested 5 feature
 
 ## Output Sections
 
-**Testing Results** (required): per feature — status (Tested/Partial/Blocked), outcome, linked issues.
+**Testing Results** (required): per feature — status (Tested/Partial/Blocked), outcome, linked issues. For a scenario run in Docker add the `Environment:` line (base image with digest, architecture, local blocker); `Blocked` names both the local and the Docker reason.
 
 **Issues Filed** (required in standalone and `continuous-improvement` runs): number — title — priority — category. In `team-develop`/`team-debug` runs file nothing: bugs outside the task go under Follow-ups.
 

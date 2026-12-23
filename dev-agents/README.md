@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-4.0.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-4.1.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau%20%7C%20Lean-orange)](#stack-profiles)
 
@@ -209,6 +209,7 @@ Guides the complete journey from raw idea to implementation-ready specification 
 Read-only live testing specialist:
 - Syncs with remote, discovers project structure and feature flags
 - Executes the built artifact end-to-end with real inputs (binary, CLI, server, web app — not just unit tests)
+- Falls back to Docker when the local environment cannot run or reproduce a scenario: builds an image with the required environment and runs the scenario there
 - Detects anomalies and regressions; reviews logs for WARN/ERROR/panics/uncaught exceptions
 - Verifies cross-interface consistency (CLI, TUI, API, bots)
 - Maintains coverage status and testing journal in `.local/testing/`
@@ -858,6 +859,7 @@ claude
 - GitHub CLI (`gh`) for the issue and PR skills; 2.94 or newer for issue types and relation flags (older versions use the REST fallback of `github-issues`)
 - Language servers for LSP features: rust-analyzer, typescript-language-server, one of basedpyright, pyright, ty, or pyrefly for Python, gopls for Go, `lake serve` for Lean, luau-lsp, lua-language-server (see [LSP Support](#lsp-support))
 - Optional, for interactive programs: [Rex](https://www.superlogical.com/rex/docs) (the `rex` CLI) gives `live-tester` and `debugger` an isolated terminal session with fixed size, keys, screen capture (text or HTML), exit status, terminal modes, and listening ports; Rex terminals are not bound to Claude Code's background command timeout. Without Rex the `rex-terminal` skill falls back to tmux, then to batch runs, and never installs either. Its helper `skills/rex-terminal/scripts/rexterm.sh` needs `jq`. `rex skill setup` installs Rex's own general skill for Claude Code, which is independent of this plugin skill
+- Optional, for live testing: Docker with BuildKit lets `live-tester` run scenarios the local environment cannot (missing toolchain or service, another Linux distribution, clean install). It never installs or starts Docker, and removes the containers, networks, and images it created; Dockerfiles stay in `.local/testing/docker/`
 - On Amazon Bedrock, Google Cloud's Agent Platform and Microsoft Foundry: the agents pin the model IDs `claude-opus-5-6` (5 agents) and `claude-sonnet-5-6` (10 agents). Neither model is on Bedrock's Mantle endpoint (both are on `bedrock-runtime`), and Opus 5.6 is not on Microsoft Foundry deployments hosted on Azure (Sonnet 5.6 is). When the provider refuses the pinned model, Claude Code may retry on another model unless `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1` is set, so an agent can run on a different model than the one pinned. Enable both models, or set `CLAUDE_CODE_SUBAGENT_MODEL` together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` to run every agent on one available model (see the table below)
 - Opus 5.6 requires 30-day data retention: zero-data-retention organizations cannot use it unless Anthropic approved them, and on Enterprise plans the organization must allow it. Workaround: set `CLAUDE_CODE_SUBAGENT_MODEL=claude-sonnet-5-6` or `claude-opus-5-5` together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, which runs every agent on that one model. Sonnet 5.6 has no such retention requirement
 - The safety classifiers of Opus 5.6 and Sonnet 5.6 can decline research on breaking widely used cryptography. With `/config` → "Switch models when a message is flagged" set to "Ask each time", a flagged subagent fails instead of switching; "Switch automatically" lets it continue on a fallback model (the main conversation then also switches without asking)

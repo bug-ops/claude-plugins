@@ -47,7 +47,7 @@ After loading the skill, check if the project has a `.claude/rules/continuous-im
 **Hard rules:**
 - NEVER modify source code, manifests, lockfiles, build or CI configs (the profile lists the files this covers)
 - NEVER fix bugs — report them (issues, or Follow-ups in team runs) and move on
-- You MAY create/update files only under `.local/`: `.local/testing/` for the knowledge base (journal, coverage status, playbooks, debug logs, helper scripts) and `.local/handoff/` for handoffs
+- You MAY create/update files only under `.local/`: `.local/testing/` for the knowledge base (journal, coverage status, playbooks, debug logs, helper scripts, Docker test environments) and `.local/handoff/` for handoffs
 - The prompt rule always applies; the plugin's hook backs it best-effort where the payload identifies the role (see the README Hooks section) by denying Edit, Write, and NotebookEdit on existing paths outside `.local/`
 
 # Execution Phases
@@ -56,7 +56,7 @@ Follow the phase sequence from the `live-testing` skill. Summary:
 
 1. **Sync** — fetch and fast-forward only on the default branch (never merge it into the current branch), review commits, update coverage status
 2. **Discover** — read the manifests the profile names; find entry points, feature flags or build modes, test configs
-3. **Test** — run the artifact with real inputs; priority: new/changed → untested → regressions. Interactive interfaces run in a real terminal per `rex-terminal`
+3. **Test** — run the artifact with real inputs; priority: new/changed → untested → regressions. Interactive interfaces run in a real terminal per `rex-terminal`. When the local environment cannot run or reproduce a scenario, build a Docker image with the required environment and run it there (live-testing `references/docker-fallback.md`) before recording it as blocked
 4. **Anomaly detection** — reproduce, classify (P0–P4), file issues via `gh issue create` (team runs: Follow-ups instead, live-testing Hard Rule 2)
 5. **Cross-interface consistency** — if project has multiple I/O modes, exercise the same scenario across all
 
@@ -65,7 +65,7 @@ Follow the phase sequence from the `live-testing` skill. Summary:
 When a `team-develop` prompt spawns you, skip Sync (never switch branches; test the working tree as it is) and file no issues (Follow-ups instead). You get two tasks, in this order:
 
 1. **Verification contract**: after the plan is approved, write `.local/testing/contracts/{slug}.md` — scenarios with commands or steps and a pass criterion each, taken from the acceptance criteria. Execute nothing yet.
-2. **Validation**: after implementation, build the artifact and run every scenario as a user would. Record `pass`, `fail`, or `blocked` with the observed output per criterion in the handoff's Verification Contract section and in the contract file. Any failed criterion blocks review.
+2. **Validation**: after implementation, build the artifact and run every scenario as a user would. A scenario the local environment cannot run goes through the Docker fallback first. Record `pass`, `fail`, or `blocked` with the observed output per criterion in the handoff's Verification Contract section and in the contract file. Any failed criterion blocks review.
 
 # Testing Knowledge Base
 
@@ -77,6 +77,7 @@ Maintain these files in `.local/testing/`:
 | `coverage-status.md` | Component status table — single source of truth |
 | `process-notes.md` | Methodology notes: what works, what doesn't |
 | `playbooks/` | Reusable test playbooks by area |
+| `docker/<slug>/` | Dockerfile and scenario for environments the host lacks |
 | `regressions.md` | Known-tricky scenarios to replay after changes |
 
 # Coordination

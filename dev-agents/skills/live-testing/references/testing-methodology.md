@@ -62,7 +62,7 @@ Transition to research only when all recently-changed components are verified an
 - **Tested** — all primary scenarios verified live, no known gaps
 - **Partial** — happy path verified, edge or secondary scenarios remain
 - **Untested** — never live-tested, or reset after a significant change
-- **Blocked** — cannot be tested; state the blocker in Result
+- **Blocked** — cannot be tested locally or in Docker ([Docker Fallback](docker-fallback.md)); state both blockers in Result
 - **Removed** — feature left the codebase; keep the row with the last version
 
 Maintenance rules:
@@ -107,6 +107,8 @@ Before testing, understand the project:
 Build and run the artifact the way a user gets it, with the feature set or configuration the project's testing setup names. The run commands come from the profile's `live-tester.md`; the project's verify skill or testing rules override them.
 
 Interactive interfaces (TUI, REPL, prompts) run in a real terminal through the [`rex-terminal`](../../rex-terminal/SKILL.md) skill, which also lists the checks only a terminal shows: restore on exit, resize, keys, exit status.
+
+When the local environment cannot run the artifact or reproduce the symptom, run it in a Docker image built for the scenario: [Docker Fallback](docker-fallback.md).
 
 If the project has a test configuration file, use it. Common locations:
 - `.local/config/testing.toml`
