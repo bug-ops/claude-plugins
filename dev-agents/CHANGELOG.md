@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `live-tester`: when the local environment cannot run or reproduce a scenario, it builds a Docker image with the required environment and runs the scenario there before recording it as blocked.
+- `live-tester`: when the local environment cannot run or reproduce a scenario, it builds a Docker image with the required environment and runs the scenario there before recording it as blocked. (#143)
 
 ## [4.0.0] - 2026-12-21
 
