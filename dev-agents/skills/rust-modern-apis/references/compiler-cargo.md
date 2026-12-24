@@ -236,7 +236,98 @@ Warn-by-default:
 
 Behavior changes in existing lints: `map_unwrap_or` (pedantic) now also rewrites `.map(f).unwrap_or_default()` to the 1.98 `map_or_default(f)`; `unwrap_used` with `allow-unwrap-in-tests` now covers integration tests; `needless_bool` catches the early-return guard form.
 
-## Updates to minimum LLVM — 1.87 → LLVM 20; 1.91 → LLVM 21; 1.92 → LLVM 20 minimum external; 1.96 → LLVM 21 minimum external; 1.99 → LLVM 23
+## `#[optimize]` attribute — 1.101
+
+**A per-function optimization hint; before, the choice was per crate (`opt-level` in a profile).**
+
+```rust
+#[optimize(size)]   // rarely called code in a speed-optimized binary
+fn report_failure() { /* ... */ }
+
+#[optimize(speed)]  // hot kernel in an `opt-level = "z"` firmware or wasm build
+fn mix(samples: &mut [f32]) { /* ... */ }
+
+#[optimize(none)]   // keep one function debuggable in a release build
+fn suspicious() { /* ... */ }
+```
+
+- Has no effect at `opt-level = 0`. It is a hint, so measure before keeping it.
+- Closures inside the function inherit it. It cannot be put on a module, and there is no `level = N` form.
+- `#[optimize(none)]` together with `#[inline]` or `#[inline(always)]` is an error; `#[inline(never)]` is accepted.
+- `#[cold]` is still the way to mark an unlikely path; it combines with `#[optimize(size)]`.
+
+## Inlining attributes — 1.101
+
+- `#[inline(always)]` is allowed together with `#[target_feature(enable = "..")]` (was a hard error), which suits small SIMD helpers.
+- `#[inline]`, `#[inline(always)]`, and `#[inline(never)]` on an `async fn` or async closure now apply to the generated `poll`, not to the outer function that only builds the future. Re-check benchmarks that relied on the old placement.
+
+## `profile.trim-paths` — 1.101
+
+**Removes absolute local paths (user name, home directory) from build output. Replaces hand-written `--remap-path-prefix` flags.**
+
+```toml
+[profile.release]
+trim-paths = "object"   # "none" (default) | "object" | "all"
+```
+
+- `"object"` covers executables and libraries: panic messages, `file!()`, debuginfo. `"all"` also rewrites compiler diagnostics, which can break editors that read them.
+- Paths become `./src/..` for the workspace, `/cargo/registry/<id>/..` for registry crates, and `/rustc/<hash>/..` for std. The exact prefixes are unspecified; do not parse them.
+- With debuginfo enabled Cargo writes `<name>.trim-paths.json` next to the artifact to map paths back for a debugger. It contains the real local paths, so do not ship it.
+- Linkers can still add paths: on macOS with debuginfo, also set `split-debuginfo = "packed"` and `strip = "debuginfo"`.
+- **Raises the MSRV**: Cargo 1.100 and older fail with "feature `trim-paths` is required", including when a path dependency or `.cargo/config.toml` sets it.
+
+## `build.profile` / `install.profile` config — 1.101
+
+The default profile when neither `--release` nor `--profile` is given:
+
+```toml
+# .cargo/config.toml
+[build]
+profile = "debug"     # or CARGO_BUILD_PROFILE
+[install]
+profile = "release"   # or CARGO_INSTALL_PROFILE
+```
+
+- `build.profile` applies to `cargo test` too, instead of the `test` profile.
+- Artifacts move to `target/<profile>/`; scripts with a hard-coded `target/debug/` path break.
+- The Rust team plans to reduce debuginfo in `dev`; `profile = "debug"` keeps full debugger support.
+- Cargo 1.100.0 ignores the setting without a warning, although the Cargo book says "respected as of 1.100".
+
+## Git fetches use the `git` CLI — 1.101
+
+Cargo now runs the installed `git` for git dependencies and git registry indexes, so SSH configuration and credential helpers apply. Without `git` it falls back to the built-in implementation with a warning; that fallback may be removed, so install `git` in build images that use git dependencies. `CARGO_NET_GIT_FETCH_WITH_CLI=true` workarounds can be deleted. Temporary opt-out: `net.git-fetch-with-cli = false`.
+
+## `OUT_DIR` no longer leaks into `cargo run` — 1.101
+
+`std::env::var("OUT_DIR")` at run time worked by accident since 1.77. Use `env!("OUT_DIR")`, or embed the file with `include_bytes!(concat!(env!("OUT_DIR"), "/x"))`.
+
+## `-Cembed-metadata=no` — 1.101
+
+Leaves crate metadata out of `.rlib` and `dylib` files, since it is already in `.rmeta`. The default is still `yes`. It is meant for Cargo, which may use it later to shrink the build directory; do not set it through `RUSTFLAGS`.
+
+## New rustc lints — 1.101
+
+Deny-by-default:
+
+- **`let_underscore_drop_guard`** — `let _ = DropGuard::new(..)` runs the cleanup immediately. Bind it to `_guard` (see [results.md](results.md)).
+- **`no_link_attributes`** (future-incompatible) — `#[no_link]` on `extern crate`; remove it.
+- **`unstable_imports`** (future-incompatible) — imports from the unstable `intrinsics` module that were accepted by mistake.
+
+Warnings: `std::vec::from_elem` is deprecated and will be removed (write `vec![x; n]`); `#[panic_handler]` on an `unsafe fn` is a future-compatibility warning.
+
+## Clippy 1.101 — new lints that suggest code changes
+
+Taken from the lint lists of the 1.100.0 and 1.101.0 toolchains; Clippy's own changelog had no 1.101 section on release day.
+
+Warn-by-default:
+
+- **`unnecessary_box_pin`** (perf) — `Box::pin(fut)` used only through `.as_mut()`; use `std::pin::pin!` and skip the allocation.
+- **`try_from_instead_of_from_str`** (style) — `impl TryFrom<&str>` that could be `FromStr`. Not applicable when the value or the error borrows from the input; use `#[expect]` there.
+- **`unnecessary_as_slice`** (complexity) — `v.as_slice().len()` on a `Vec`.
+
+Opt-in: `bufreader_stdin`, `ifs_as_logical_ops`, `deprecated_attributes_without_since` (pedantic); `new_instead_of_clear` (nursery); `must_use_without_reason`, `deprecated_attributes_without_note` (restriction).
+
+## Updates to minimum LLVM — 1.87 → LLVM 20; 1.91 → LLVM 21; 1.92 → LLVM 20 minimum external; 1.96 → LLVM 21 minimum external; 1.99 → LLVM 23; 1.101 → LLVM 22 minimum external
 
 If you're building the compiler or linking against rustc's LLVM, these version bumps matter. For most projects, transparent.
 
@@ -246,6 +337,7 @@ If you're building the compiler or linking against rustc's LLVM, these version b
 - **1.91**: SSE4A, TBM (x86).
 - **1.93**: s390x vector features.
 - **1.94**: 29 RISC-V features for RVA22U64 / RVA23U64 profiles.
+- **1.101**: WebAssembly `wide-arithmetic`; LoongArch `lsx_*` / `lasx_*` intrinsics.
 
 Relevant only if you're writing SIMD intrinsics or targeting these platforms. Enables `#[target_feature]` and `is_x86_feature_detected!` for newer feature flags.
 
@@ -279,6 +371,12 @@ A definition must be `unsafe` and `#[unsafe(naked)]`; it cannot be called from R
 ### x86 "Rust" ABI and target-feature checks — 1.100
 
 The unspecified `extern "Rust"` ABI on x86 now passes values in SSE registers when the target always has them — transparent unless code relies on the Rust ABI across separately compiled artifacts. Enabling SSE/AVX on an x86 soft-float target, and ABI-altering `-Ctarget-feature` / `-Ctarget-cpu` values on ARM, are now hard errors. ARMv7-A hard-float targets no longer require the `d32` FPU feature by default (an erroneous baseline since 1.94); pass `-Ctarget-feature=+d32` if the code depended on it.
+
+### `Fn` traits and C ABI compatibility — 1.101
+
+- Safe functions with any callable ABI implement `Fn` / `FnMut` / `FnOnce`, so an `extern "system" fn` can be passed as `impl Fn(..)` without a wrapping closure. `unsafe`, `#[target_feature]`, C-variadic, and `extern "custom"` functions still do not.
+- `extern "C"` and `extern "C-unwind"` functions are guaranteed to be ABI-compatible with each other.
+- Zero-sized `repr(C)` types and arrays are no longer ABI-compatible with other zero-sized types; do not swap them for `()` or `PhantomData` in a transmuted function pointer.
 
 ## New rustc lints — 1.98
 

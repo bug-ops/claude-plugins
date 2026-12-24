@@ -221,6 +221,24 @@ Picking between the four families:
 
 Slices and `Path` got the same methods — see [slices.md](slices.md) and [paths.md](paths.md).
 
+## `String::into_chars` — 1.101
+
+**An owned `char` iterator — `chars()` that does not borrow the string.**
+
+```rust
+// Before — `s.chars()` borrows a local, so it cannot be returned
+fn letters(s: String) -> impl Iterator<Item = char> {
+    s.chars().collect::<Vec<_>>().into_iter()
+}
+
+// After (1.101+) — no intermediate Vec<char>
+fn letters(s: String) -> impl Iterator<Item = char> {
+    s.into_chars()
+}
+```
+
+`string::IntoChars` is double-ended and fused; `as_str()` views the unread part and `into_string()` returns it as a `String`. Use it for iterators that are returned, stored in a struct (lexers), or moved to another thread. Keep `chars()` when a borrow is enough.
+
 ## `<[T]>::ceil_char_boundary` parallel for slices
 
 There's no slice equivalent — `ceil_char_boundary`/`floor_char_boundary` are `str`-specific because they rely on UTF-8 invariants.

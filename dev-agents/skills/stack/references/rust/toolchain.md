@@ -79,4 +79,4 @@ In the second listing, a `rustls` line without `prefer-post-quantum` or with `ri
 
 ## Knowledge Skills
 
-- `rust-modern-apis` — stable Rust APIs added in 1.89–1.100 with a trigger-pattern table. Loaded by the roles `stack/SKILL.md` lists (architect, developer, code-reviewer, arch-analyst); respect the MSRV when applying it.
+- `rust-modern-apis` — stable Rust APIs added in 1.89–1.101 with a trigger-pattern table. Loaded by the roles `stack/SKILL.md` lists (architect, developer, code-reviewer, arch-analyst); respect the MSRV when applying it.

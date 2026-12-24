@@ -165,6 +165,21 @@ let body = data.trim_prefix(&[0xEF, 0xBB, 0xBF]); // optional UTF-8 BOM
 
 Returns the original slice when the affix is absent or empty, and an empty slice when it equals the whole input. The argument is a reference to a slice or array; requires `T: PartialEq`. Use `strip_prefix` / `strip_suffix` when a missing affix must be detected. See [strings.md](strings.md) for the `str` version and the selection table.
 
+## `<[T]>::split_once(pred)` / `<[T]>::rsplit_once(pred)` — 1.101
+
+**Split at the first or last matching element — the slice counterpart of `str::split_once`.**
+
+```rust
+// Before
+let i = line.iter().position(|b| *b == b':').ok_or(Error::NoColon)?;
+let (name, value) = (&line[..i], &line[i + 1..]);
+
+// After (1.101+)
+let (name, value) = line.split_once(|b| *b == b':').ok_or(Error::NoColon)?;
+```
+
+Returns `Option<(&[T], &[T])>` without the matching element; `None` if nothing matches. The argument is a predicate on one element, not a pattern: a multi-byte delimiter such as `b"\r\n"` still needs `windows` or `memchr::memmem`. Typical use is parsing byte protocols without a UTF-8 check.
+
 ## MaybeUninit slice operations — see [maybe-uninit.md](maybe-uninit.md)
 
 Several methods like `assume_init_drop`, `assume_init_ref`, `assume_init_mut`, `write_copy_of_slice`, `write_clone_of_slice` on `<[MaybeUninit<T>]>` were stabilized in 1.93. See the dedicated reference.

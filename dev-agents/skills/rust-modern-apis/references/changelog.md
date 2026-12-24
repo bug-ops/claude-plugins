@@ -1,4 +1,4 @@
-# Rust release changelog (1.89 – 1.100)
+# Rust release changelog (1.89 – 1.101)
 
 Consolidated changes relevant to application code. For the full release notes, see [doc.rust-lang.org/stable/releases.html](https://doc.rust-lang.org/stable/releases.html).
 
@@ -820,6 +820,83 @@ New lints: `option_zip_none` (suspicious), `needless_nonzero_get` (complexity). 
 - `let`-`else` respects `macro_rules` `expr` metavariable grouping.
 - `ambiguous_glob_imported_traits` fires in slightly more cases; query-cycle errors are reported in more cases for enums with explicit discriminants.
 - Targets: SSE/AVX on x86 soft-float targets and ABI-altering `-Ctarget-feature` / `-Ctarget-cpu` values on ARM are hard errors; ARMv7-A hard-float targets no longer require `d32` (pass `-Ctarget-feature=+d32` if needed); the x86 "Rust" ABI uses SSE registers when always available; `windows-gnullvm` links `libunwind` statically; Xtensa requires `windowed` and `exception`; WASI SDK 34.
+
+### 1.100.1 (2026-11-27)
+
+Fixes a regression where some types were not inferred as implementing `Iterator`. Use 1.100.1 rather than 1.100.0 if existing code fails there with a missing `Iterator` impl.
+
+---
+
+## Rust 1.101 (2026-12-24) — `SyncView`, `#[optimize]`, and trimmed paths
+
+Source: [releases.rs/docs/1.101.0/](https://releases.rs/docs/1.101.0/), [doc.rust-lang.org/releases.html](https://doc.rust-lang.org/releases.html), and [blog.rust-lang.org/2026/12/24/Rust-1.101.0](https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/). API signatures verified against the 1.101.0 std sources and a 1.101.0 toolchain.
+
+> **Error in the official notes:** `RELEASES.md` lists `Result::into_ok` and `Result::into_err` as stabilized. They are not: 1.101.0 rejects both with E0658, and releases.rs and the blog post omit them. Keep `let Ok(v) = r;`.
+
+### Language
+
+- **`#[optimize(size | speed | none)]`** — per-function optimization hint. See [compiler-cargo.md](compiler-cargo.md).
+- Safe functions of any callable ABI implement the `Fn` traits.
+- Operand types of unary `-` and `!` can be inferred later — `x.map(|v| -v)` compiles where it needed an annotation.
+- `struct Owner<T: Trait, U = T::Type>` — associated types in type parameter defaults resolve without `<T as Trait>::`.
+- `extern "C"` and `extern "C-unwind"` functions are guaranteed to be mutually ABI-compatible.
+- WebAssembly `wide-arithmetic` target feature.
+- New deny-by-default `let_underscore_drop_guard` lint.
+
+### Stabilized APIs
+
+**Synchronization** (see [sync.md](sync.md)):
+- `std::sync::SyncView<T>` — `new`, `into_inner`, `from_mut`, `as_pin_mut`, `from_pin_mut`, `as_pin_ref` (all `const`), `From<T>`, `AsMut<T>`, `AsRef<T>` for `T: Sync`
+
+**Strings / slices / collections**:
+- `String::into_chars() -> string::IntoChars` (`as_str`, `into_string`)
+- `Vec::try_remove(index) -> Option<T>`
+- `vec::IntoIter<T, A>` nameable with a custom allocator; `vec::IntoIter::allocator`
+- `<[T]>::split_once(pred)`, `<[T]>::rsplit_once(pred)`
+
+**Pointers** (see [maybe-uninit.md](maybe-uninit.md)):
+- `try_cast_aligned::<U>() -> Option<_>` and `cast_slice(len)` on `*const T`, `*mut T`, `NonNull<T>`
+
+**Numerics** (see [arithmetic.md](arithmetic.md)):
+- `<uN>::funnel_shl`, `funnel_shr`, `unchecked_funnel_shl`, `unchecked_funnel_shr` (all `const`)
+- `From<&NonZero<T>> for &T`, `From<[NonZero<T>; N]> for [T; N]`, `TryFrom<&T> for &NonZero<T>`, `TryFrom<&[T]> for &[NonZero<T>]`, `TryFrom<[T; N]> for [NonZero<T>; N]`
+
+**Formatting** (see [formatting.md](formatting.md)):
+- `DebugStruct::field_with`, `DebugTuple::field_with`, `DebugList::entry_with`, `DebugSet::entry_with`, `DebugMap::key_with`, `DebugMap::value_with`
+- `CStr::display`, `ffi::c_str::Display`; `Default for NumBuffer`
+
+**Platform**:
+- Windows: `CommandExt::inherit_handles(bool)` (default `true`), `ExitCodeExt::from_raw(u32)`
+- LoongArch: `lsx_*` and `lasx_*` intrinsics
+
+**Now `const`**: `len` and `is_empty` on `BinaryHeap`, `BTreeMap`, `BTreeSet`, `LinkedList`, `VecDeque`
+
+### Libraries
+
+- `thread_local!` elides `'static` like an ordinary `static`: `thread_local!(static NAME: Cell<&str> = Cell::new(""))`.
+- `Vec::into_boxed_slice` is guaranteed to be in place when `len() == capacity()`.
+- `RawWakerVTable` is at least 8-byte aligned, so the low pointer bits can hold a tag.
+
+### Compiler and Cargo
+
+Details in [compiler-cargo.md](compiler-cargo.md):
+
+- `#[inline(always)]` with `#[target_feature]`; inline attributes on `async fn` apply to `poll`; `-Cembed-metadata`.
+- `profile.trim-paths`; `build.profile` and `install.profile`.
+- New Clippy lints: `unnecessary_box_pin`, `try_from_instead_of_from_str`, `unnecessary_as_slice`.
+
+### Compatibility notes
+
+- **Cargo fetches with the `git` CLI** when it is installed. Opt out with `net.git-fetch-with-cli = false`.
+- **`OUT_DIR` is no longer set for `cargo run`** — use `env!("OUT_DIR")`.
+- `#[cfg]` on an expression is rejected where removing the expression would leave invalid syntax, even if the predicate is true.
+- Match guards can no longer mutate a matched place by first assigning to one of its fields; the same applies to replacing a slice inside a nested index expression.
+- `std::vec::from_elem` is deprecated; use `vec![x; n]`.
+- An attribute that could be either a tool attribute or an attribute macro is an error.
+- Non-literal expressions in doc attributes on macro calls are an error.
+- Zero-sized `repr(C)` types and arrays are not ABI-compatible with other zero-sized types; `ptr::fn_addr_eq` documents fewer guarantees.
+- Future-incompatibility lints: `#[no_link]`, unstable `intrinsics` imports, `#[panic_handler]` on `unsafe fn`.
+- `*-windows-gnu` targets use native thread-local storage. The minimum external LLVM is 22.
 
 ---
 

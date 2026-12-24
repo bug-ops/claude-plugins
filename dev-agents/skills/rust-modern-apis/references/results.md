@@ -109,7 +109,7 @@ let Ok(m) = Meters::try_from(1.5); // irrefutable: the `Err` arm cannot exist
 What to know when applying it:
 
 - **`Infallible` is now `type Infallible = !`.** They are the same type, so `Result<T, Infallible>` and `Result<T, !>` are interchangeable in both directions and switching a signature is not a breaking change on 1.100+. The std docs prefer `!` unless older toolchains must be supported.
-- **Unwrap by destructuring, not `?`.** There is no blanket `From<!> for T`: `r?` on a `Result<T, !>` compiles only if the target error type has its own `From<!>` / `From<Infallible>` impl. `let Ok(v) = r;` always works. `Result::into_ok` is still unstable.
+- **Unwrap by destructuring, not `?`.** There is no blanket `From<!> for T`: `r?` on a `Result<T, !>` compiles only if the target error type has its own `From<!>` / `From<Infallible>` impl. `let Ok(v) = r;` always works. `Result::into_ok` / `into_err` are still unstable in 1.101: `RELEASES.md` lists them as stabilized, but 1.101.0 rejects them with E0658 (`unwrap_infallible`).
 - **`!` implements** `Debug`, `Display`, `Error`, `Clone`, `Copy`, `Eq`, `Ord`, `Hash`, and (new in 1.100) `AsRef<T>` / `AsMut<T>` — but **not `Default`**.
 - **Coercion.** A value of type `!` coerces to any type, so `match never {}` scaffolding is no longer needed: `fn absurd(n: !) -> u32 { n }`.
 - **Coherence.** A crate with both `impl Tr for Infallible` and `impl Tr for !` (typically a nightly-gated pair) now fails with E0119 — delete one.
@@ -157,7 +157,7 @@ fn parse_all(nums: &mut Vec<u32>, strings: &[&str]) -> Result<(), ParseIntError>
 `DropGuard<T, F: FnOnce(T)>` owns a value, derefs to it (`Deref` + `DerefMut`), and hands it to the closure by value on drop. `DropGuard::dismiss(guard) -> T` is an associated function (no clash with methods of `T`) that returns the value and drops the closure without calling it.
 
 - A plain "defer" with no guarded value: `let _guard = DropGuard::new((), |()| cleanup());`.
-- Bind it to a named variable. `let _ = DropGuard::new(..)` drops immediately and runs the closure on the spot.
+- Bind it to a named variable. `let _ = DropGuard::new(..)` drops immediately and runs the closure on the spot; since 1.101 the deny-by-default `let_underscore_drop_guard` lint rejects it.
 - The closure runs during unwinding, but not on `process::exit`, `abort`, or `mem::forget`.
 - There is no "only on unwind" / "only on success" mode — keep `scopeguard` if the code uses `guard_on_unwind` / `guard_on_success`.
 

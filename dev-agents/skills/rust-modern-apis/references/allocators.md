@@ -109,9 +109,9 @@ let v = unsafe { Vec::from_raw_parts_in(ptr, len, cap, alloc) };
 
 The memory must be handed back to the same allocator or an *equivalent* one (the trait docs define equivalence: a reference or smart pointer to an allocator is equivalent to it; all `Global` instances are equivalent). Rebuilding with a different allocator is undefined behavior.
 
-## What is NOT stable in 1.100
+## What is NOT stable
 
-Checked against a 1.100.0 toolchain — each of these fails to compile on stable:
+Checked against 1.100.0 and 1.101.0 toolchains — each of these fails to compile on stable:
 
 - `Rc::new_in`, `Arc::new_in`, `VecDeque::new_in` and the `_in` constructors of every other collection (feature `allocator_ext`). `String` has no allocator parameter at all.
 - Fallible and uninit constructors: `Box::try_new_in`, `Box::new_uninit_in`, `Box::pin_in`, `Vec::try_with_capacity_in`.
@@ -119,6 +119,8 @@ Checked against a 1.100.0 toolchain — each of these fails to compile on stable
 - `Default` for `Box<T, A>` / `Vec<T, A>` with a non-`Global` `A`; `vec![in alloc; ..]` syntax; `Vec::new_in` in `const` context.
 
 `Clone` for `Box<T, A>` and `Vec<T, A>` requires `A: Clone`.
+
+1.101 only added the allocator parameter to the public `vec::IntoIter<T, A>` type, plus `vec::IntoIter::allocator()`.
 
 ## When to suggest it
 
