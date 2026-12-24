@@ -1,8 +1,8 @@
 ---
 name: solve-issue
-description: "Solve one GitHub issue or a group of issues in a single PR end-to-end: fetch the issues, create a branch in a worktree, launch the team-develop agents."
-when_to_use: "'solve issue', 'fix issue', 'implement issue', 'work on #N', 'solve #N and #M together'."
-argument-hint: "<issue-number>[,<issue-number>...][;<issue-number>...]"
+description: "Solve one GitHub issue, a group of issues in a single PR, or one draft security advisory (in its private fork) end-to-end: fetch the issues, create a branch in a worktree, launch the team-develop agents."
+when_to_use: "'solve issue', 'fix issue', 'implement issue', 'work on #N', 'solve #N and #M together', 'fix advisory GHSA-...'."
+argument-hint: "<issue-number>[,<issue-number>...][;<issue-number>...] | <GHSA-id>"
 arguments: issues
 allowed-tools: Bash(gh issue view *), Bash(gh issue edit *), Bash(gh issue artifact list *), Bash(gh issue artifact view *), Bash(git fetch *), Bash(git symbolic-ref *), Bash(git remote show *), Bash(gh api *), Bash(git branch *), Bash(test *), Bash(echo *)
 ---
@@ -14,6 +14,8 @@ Solve one GitHub issue, or a group of issues in a single PR, end-to-end using th
 **Issues**: $issues
 
 The argument is one issue number or a list in the format `/dev-agents:triage-and-solve` produces: commas separate issues of one track in solve order (blockers first), semicolons separate tracks that parallel developers implement independently. A list without semicolons is a single track. Keep the order and the tracks through every step.
+
+**Draft security advisory.** When the argument is a `GHSA-` id, read [advisory.md](${CLAUDE_SKILL_DIR}/references/advisory.md) and follow it instead of the steps below: the fix is developed in the advisory's private fork and nothing goes to a public branch, PR, or issue. The id comes alone; refuse a list that mixes it with issue numbers or other ids.
 
 ## Preflight (collected automatically when this skill loads)
 

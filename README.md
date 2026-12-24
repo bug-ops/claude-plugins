@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-4.1.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-4.2.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, **Go**, **Luau/Lua** (including Roblox), and **Lean 4**. Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -28,7 +28,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **team-lead** — Shared lead protocol for the orchestrators: tool loading, spawn template, teammate outcomes, shutdown
   - **agent-handoff** — Inter-agent context sharing and teammate rules
   - **solve-issue** — Solve GitHub issues end-to-end via worktree + team-develop
-  - **triage-and-solve** — Triage open issues by priority, group, and solve
+  - **triage-and-solve** — Triage open issues and draft security advisories by priority, group, and solve
   - **github-issues** — GitHub issue mechanics for every agent that files or manages issues: types, relations, statuses, duplicates, artifacts
   - **continuous-improvement** — Orchestrates live-tester + researcher + arch-analyst + security-analyst agents for a full CI cycle; `full` ends with a performance audit, and the `perf` focus runs it alone
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, bug filing

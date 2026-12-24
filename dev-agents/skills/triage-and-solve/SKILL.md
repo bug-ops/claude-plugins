@@ -1,24 +1,38 @@
 ---
 name: triage-and-solve
-description: "Triage open GitHub issues by priority (P0-P4 labels first, category labels as fallback) and by their blocked-by/sub-issue relations, group dependent and compatible ones into a single PR sized by estimated change volume, then solve via /solve-issue."
-when_to_use: "'triage issues', 'what should I work on', 'pick next issue', 'prioritize issues'."
+description: "Triage open GitHub issues and draft security advisories by priority (P0-P4 labels or advisory severity first, category labels as fallback) and by their blocked-by/sub-issue relations, group dependent and compatible ones into a single PR sized by estimated change volume, then solve via /solve-issue."
+when_to_use: "'triage issues', 'what should I work on', 'pick next issue', 'prioritize issues', 'triage security advisories'."
 argument-hint: "[--limit N] [--label filter]"
 disable-model-invocation: true
 ---
 
 # Triage and Solve
 
-Triage open GitHub issues by priority and relations, group dependent and compatible ones into a single PR whose diff stays reviewable, then solve the highest-priority group via /dev-agents:solve-issue.
+Triage open GitHub issues and draft security advisories by priority and relations, group dependent and compatible ones into a single PR whose diff stays reviewable, then solve the highest-priority group via /dev-agents:solve-issue.
 
 ## Steps
 
-**1. Fetch unassigned open issues**
+**1. Fetch unassigned open issues and draft advisories**
 
 Call `Skill(skill: "dev-agents:github-issues")` first: it defines the relation fields used below and the fallback for a `gh` that lacks them.
 
 Run: `gh issue list --state open --limit 100 --search "no:assignee" --json number,title,body,labels,milestone,assignees,issueType,parent,subIssues,blockedBy,blocking`
 
 Only unassigned issues are eligible for triage. The `no:assignee` search filter excludes assigned issues at the source; as a safety check, skip any result where `assignees` is non-empty.
+
+Vulnerabilities that must not be public are not in the issue list: they are drafts under the repository's security advisories. Always fetch them too, whatever `--limit` or `--label` says:
+
+```bash
+gh api --paginate 'repos/{owner}/{repo}/security-advisories?state=draft&per_page=100' \
+  --jq '.[] | {ghsa_id, summary, severity, cvss_severities, cwe_ids, vulnerabilities, description, private_fork: .private_fork.full_name, html_url, updated_at}'
+gh api --paginate 'repos/{owner}/{repo}/security-advisories?state=triage&per_page=100' --jq '.[] | {ghsa_id, summary, severity, html_url}'
+```
+
+- `draft` — a candidate, handled in the steps below like an issue. Skip it when its `private_fork` already has an open PR (`gh pr list --repo <private_fork>`): the fix is in progress
+- `triage` — a private report the maintainer has not accepted yet. Not a candidate: list it in the summary as awaiting the maintainer's decision
+- The request fails (403, 404) — the token lacks the `repo` or `repository_advisories:read` scope, the user has no security role, or the host lacks the feature. Say in the summary that advisories were not checked and why; never report it as "no advisories". An empty list with exit code 0 can also mean missing access: GitHub returns only the advisories the user may see
+
+**Advisories are confidential.** Show them only to the user in this session. Never copy an id, summary, or detail into an issue, comment, label, relation, public branch, or PR, and never create a public issue for a draft.
 
 **2. Sort by priority**
 
@@ -33,6 +47,17 @@ Assign each issue its own priority score in two tiers; step 3 refines it into th
 | `P2` | 2 |
 | `P3` | 3 |
 | `P4` | 4 |
+
+**Draft advisories are Tier 1 as well**, in every project, by `severity`:
+
+| Severity | Score |
+|----------|-------|
+| `critical` | 0 |
+| `high` | 1 |
+| `medium` | 2 |
+| `low` | 3 |
+
+With no `severity`, derive it from the CVSS score (9.0+ critical, 7.0+ high, 4.0+ medium, below that low); with neither, judge it from the description by the `security-audit` severity criteria and mark it `estimated` in the summary. At an equal score, an advisory goes before an issue.
 
 Every issue with a P-label outranks every issue without one. Within the same P-level, break ties with the Tier 2 table (e.g., a `P1` + `bug` issue goes before a `P1` + `enhancement` issue).
 
@@ -56,6 +81,8 @@ If an issue has multiple labels, use the lowest (highest priority) score within 
 The step 1 result already carries each issue's GitHub relations, and these are authoritative: `blockedBy`, `blocking`, and `subIssues` as `{nodes: [{number, state, title, url}], totalCount}`, `parent` as an issue or null.
 
 Then fetch full details including comments: `gh issue view <number> --json number,title,body,labels,comments`. Analyze the body **and all comments** — comments often carry root cause analysis, reproduction details, or scope changes, and may reveal that the issue is broader or narrower than its title or overlaps another issue. Collect text references ("depends on #N", "blocked by #N", "part of #N", "after #N lands"); any that has no matching relation is a **missing relation**, created in step 7.
+
+An advisory has no GitHub relations: read its `description` for references to issues or other advisories and use them as graph edges in this session only. They are never missing relations to create, because the relation would expose the draft. When an open issue describes the same flaw as a draft, report the pair to the user as a possible disclosure and take the issue out of selection: it is solved through the advisory.
 
 Build the dependency graph and classify every blocker:
 
@@ -115,9 +142,10 @@ Raise the class by one when the change rewrites most of an existing module: revi
 
 1. **Leader** — the issue with the lowest effective score that is not blocked by an external blocker or a cycle
 2. **Prerequisite closure** — add every open in-repo blocker of the leader, transitively. If the closure exceeds the budget, cut it in topological order: this group takes the deepest prerequisites (those with no open blockers) up to the budget, and the rest of the chain goes to the following groups. A leader is never shipped without its prerequisites
-3. **Fill** — while the budget allows, add in effective-score order: issues whose every open blocker is already in the group (do not split a chain that fits), open sibling sub-issues of the same parent, then issues sharing the group's files or subsystem, then the next issues by effective score that share no file with the group — each becomes its own track (item 5, Tracks, below)
-4. **Order** — the group is solved in topological order (blockers first), ties by effective score
-5. **Tracks** — split the group into tracks that parallel developers implement in the same session. Issues go into one track when a relation links them (blocked-by or blocking) or their estimated file sets intersect; repeat until no two tracks share an issue link or a file. Each track keeps the group order. Files every track must touch are not a reason to merge tracks: the team lead edits the changelog and version manifests after the tracks finish, and dependency manifests and lockfiles belong to one named track (the one whose issues need the dependency, or the first track when several do). A group whose issues all chain together is one track
+3. **Advisory leader** — a draft advisory is always a group of its own: its fix goes through a private fork, not a public PR, so it takes no fill issues and never fills another group. When it depends on open issues, those form the public group that goes first, and its rationale says only that they are prerequisites. Skip items 4–6
+4. **Fill** — while the budget allows, add in effective-score order: issues whose every open blocker is already in the group (do not split a chain that fits), open sibling sub-issues of the same parent, then issues sharing the group's files or subsystem, then the next issues by effective score that share no file with the group — each becomes its own track (item 6, Tracks, below)
+5. **Order** — the group is solved in topological order (blockers first), ties by effective score
+6. **Tracks** — split the group into tracks that parallel developers implement in the same session. Issues go into one track when a relation links them (blocked-by or blocking) or their estimated file sets intersect; repeat until no two tracks share an issue link or a file. Each track keeps the group order. Files every track must touch are not a reason to merge tracks: the team lead edits the changelog and version manifests after the tracks finish, and dependency manifests and lockfiles belong to one named track (the one whose issues need the dependency, or the first track when several do). A group whose issues all chain together is one track
 
 Parallel tracks speed up implementation, not review: the budget covers the whole PR.
 
@@ -139,7 +167,10 @@ Rationale: #57 blocks the P0 #42 and both edit core/src/tools.rs; #64 fits the r
 Tracks: [#57, #42] core/src/tools.rs, core/src/agent.rs | [#64] cli/src/args.rs
 Missing relations to create: #42 blocked by #57 (stated in a comment only)
 Remaining chain: none
+Advisories: 2 drafts checked, 1 report awaiting a decision (GHSA-xxxx-xxxx-xxxx)
 ```
+
+A draft advisory is a row of the same table, with its GHSA id in place of the issue number: `P1      GHSA-xxxx-xxxx-xxxx path check bypass     S   private fork                [LEAD]`. The `Advisories` line is always printed, also for zero drafts or a failed request.
 
 When a mandatory prerequisite pushes the group over budget, say so and show where the chain was cut under `Remaining chain`.
 
@@ -160,7 +191,7 @@ AskUserQuestion(questions: [
 ])
 ```
 
-Drop `Leader chain only` when the group has no fill issues, and the `Relations` question when nothing is missing. The automatic `Other` answer takes different issue numbers: use those instead, keep the topological order, rebuild the tracks, and warn when the new set drops a prerequisite or blows the budget. `Next group` repeats steps 6–7 with the selected issues excluded. Where `AskUserQuestion` is unavailable (headless runs), ask the same questions in text and wait for the answer.
+Drop `Leader chain only` when the group has no fill issues, and the `Relations` question when nothing is missing. The automatic `Other` answer takes different issue numbers: use those instead, keep the topological order, rebuild the tracks, and warn when the new set drops a prerequisite or blows the budget. `Next group` repeats steps 6–7 with the selected issues excluded. For a draft advisory, the `Group` question names the GHSA id and says the fix goes to a private fork (`Solve GHSA-xxxx-xxxx-xxxx in its private fork?`). Where `AskUserQuestion` is unavailable (headless runs), ask the same questions in text and wait for the answer.
 
 When the answer is `Create all`, create the missing relations as real GitHub relationships:
 
@@ -174,6 +205,8 @@ gh issue edit <parent> --add-sub-issue <child>
 Invoke the `/dev-agents:solve-issue` skill with the group's issue numbers: commas separate issues of one track in solve order, semicolons separate tracks, tracking parents go last in the track of their sub-issues. solve-issue passes every issue and track to team-develop for one PR.
 
 Example: for tracks [#57, #42] and [#64], run `/dev-agents:solve-issue 57,42;64`
+
+For a draft advisory, pass its id alone: `/dev-agents:solve-issue GHSA-xxxx-xxxx-xxxx`. solve-issue develops the fix in the advisory's temporary private fork.
 
 ## Notes
 
