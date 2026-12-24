@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-4.1.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-4.2.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau%20%7C%20Lean-orange)](#stack-profiles)
 
@@ -19,7 +19,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **team-lead** — Shared lead protocol for team-develop, team-debug, and continuous-improvement: tool loading, spawn template, teammate outcomes, shutdown
   - **agent-handoff** — Inter-agent context sharing and teammate rules
   - **solve-issue** — Solve GitHub issues end-to-end via worktree + team-develop
-  - **triage-and-solve** — Triage open issues by priority, group, and solve
+  - **triage-and-solve** — Triage open issues and draft security advisories by priority, group, and solve
   - **github-issues** — GitHub issue mechanics shared by every agent and skill that files or manages issues: capability detection, issue types, relations, statuses, duplicates, artifacts
   - **continuous-improvement** — Orchestrator: spawns live-tester, researcher, arch-analyst, and security-analyst by focus, produces a consolidated cycle summary; `full` ends with a performance-engineer audit, and the `perf` focus runs it alone
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, cross-interface testing, bug filing
@@ -471,7 +471,7 @@ Technical documentation writer using mdBook for Rust and software projects.
 
 Solve a GitHub issue, or a group of issues in one PR, end-to-end: fetch issue data, create a branch in a worktree, and launch team-develop agents.
 
-**Usage**: `/dev-agents:solve-issue <issue-number>[,<issue-number>...][;<issue-number>...]` — commas order issues of one track (blockers first), semicolons separate tracks implemented by parallel developers, as produced by triage-and-solve
+**Usage**: `/dev-agents:solve-issue <issue-number>[,<issue-number>...][;<issue-number>...]` — commas order issues of one track (blockers first), semicolons separate tracks implemented by parallel developers, as produced by triage-and-solve. `/dev-agents:solve-issue <GHSA-id>` solves a draft security advisory in its temporary private fork, with nothing pushed to the public repository
 
 **Workflow**:
 1. Fetches and assigns each issue via `gh issue view` / `gh issue edit`, skipping closed ones, and sets it to `In progress` where the repository has issue statuses
@@ -484,13 +484,13 @@ Solve a GitHub issue, or a group of issues in one PR, end-to-end: fetch issue da
 
 ### triage-and-solve
 
-Triage open GitHub issues by priority and relations, group dependent and compatible ones into a single reviewable PR, then solve via solve-issue.
+Triage open GitHub issues and draft security advisories by priority and relations, group dependent and compatible ones into a single reviewable PR, then solve via solve-issue.
 
 **Usage**: `/dev-agents:triage-and-solve`
 
 **Workflow**:
-1. Fetches unassigned open issues
-2. Sorts by priority: `P0`–`P4` labels first when the project uses them, then category labels (critical → high → bug → enhancement); `research` issues always go to the tail of the queue
+1. Fetches unassigned open issues and draft security advisories (needs the `repo` or `repository_advisories:read` token scope); private reports not accepted yet are listed, not solved
+2. Sorts by priority: `P0`–`P4` labels first when the project uses them, then category labels (critical → high → bug → enhancement); `research` issues always go to the tail of the queue. A draft advisory ranks by severity (critical = `P0` … low = `P3`), ahead of issues of the same level, and is always a group of its own
 3. Loads blocked-by/blocking and parent/sub-issue relations; a blocker inherits the priority of the issues it blocks, and text-only dependencies become real relations after confirmation
 4. Detects project subsystems from Cargo workspace members, npm/pnpm workspace packages, and Rojo/Wally/pesde projects
 5. Estimates each issue's change volume against the current code and fills a group up to a review budget instead of a fixed issue count, never splitting a prerequisite chain
