@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `rust-modern-apis`: Rust 1.101 coverage — `SyncView`, `Vec::try_remove`, `String::into_chars`, slice `split_once`, `Debug` builder closures, `CStr::display`, funnel shifts, `NonZero` conversions, and pointer casts.
-- `rust-modern-apis`: Rust 1.101 compiler and Cargo changes — `#[optimize]`, `trim-paths`, `build.profile`, git CLI fetches, new rustc and Clippy lints.
+- `rust-modern-apis`: Rust 1.101 coverage — `SyncView`, `Vec::try_remove`, `String::into_chars`, slice `split_once`, `Debug` builder closures, `CStr::display`, funnel shifts, `NonZero` conversions, and pointer casts. (#145)
+- `rust-modern-apis`: Rust 1.101 compiler and Cargo changes — `#[optimize]`, `trim-paths`, `build.profile`, git CLI fetches, new rustc and Clippy lints. (#145)
 
 ### Changed
 
-- Skill coverage range extended to 1.89–1.101 across READMEs, the Rust stack profile, plugin and marketplace manifests.
+- Skill coverage range extended to 1.89–1.101 across READMEs, the Rust stack profile, plugin and marketplace manifests. (#145)
 
 ## [4.2.0] - 2026-12-24
 
