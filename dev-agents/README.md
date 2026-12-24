@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-4.2.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-4.3.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau%20%7C%20Lean-orange)](#stack-profiles)
 
@@ -36,7 +36,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **sdd** — Spec-Driven Development workflow: spec, plan, tasks, review
   - **spec-from-stream** — Business requirements from stream-of-consciousness input
   - **fast-yaml** — YAML validation, formatting, and conversion
-  - **rust-modern-apis** — Lookup table for stable Rust APIs added in 1.89–1.100; loaded by the Rust profile for architect, developer, code-reviewer, and arch-analyst
+  - **rust-modern-apis** — Lookup table for stable Rust APIs added in 1.89–1.101; loaded by the Rust profile for architect, developer, code-reviewer, and arch-analyst
 - **LSP integration** — rust-analyzer, typescript-language-server, the language server of the Python type checker (basedpyright, pyright, ty, or pyrefly), gopls, luau-lsp, lua-language-server, and the Lean server (`lake serve`) for real-time code intelligence
 - **Proactive triggers** — agents are suggested automatically based on your task
 
@@ -670,7 +670,7 @@ YAML validation, formatting, linting, and JSON↔YAML conversion via the `fy` CL
 
 ### rust-modern-apis
 
-Reference lookup table for stable Rust APIs added in versions 1.89–1.100 (August 2025 – November 2026).
+Reference lookup table for stable Rust APIs added in versions 1.89–1.101 (August 2025 – December 2026).
 
 **Loaded by the Rust profile for**: `architect`, `developer`, `code-reviewer`, `arch-analyst`
 
@@ -691,6 +691,8 @@ Reference lookup table for stable Rust APIs added in versions 1.89–1.100 (Augu
 | `Result<T, Infallible>` / `type Error = Infallible` | `Result<T, !>` (never type) | 1.100 |
 | `scopeguard` crate or one-off `impl Drop` guard | `std::mem::DropGuard` | 1.100 |
 | `allocator-api2` crate for `Box`/`Vec` in an arena | `std::alloc::Allocator` + `Box::new_in` / `Vec::new_in` | 1.100 |
+| `sync_wrapper` crate or a never-contended `Mutex` for a `Sync` bound | `std::sync::SyncView` | 1.101 |
+| `if i < v.len() { Some(v.remove(i)) } else { None }` | `v.try_remove(i)` | 1.101 |
 
 **Workflow**:
 1. Checks project MSRV from `Cargo.toml` (`rust-version`)

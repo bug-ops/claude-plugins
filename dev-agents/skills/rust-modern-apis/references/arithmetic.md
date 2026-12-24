@@ -215,6 +215,42 @@ All five are `const fn`, so they work in const contexts and `const` generics com
 
 Since 1.98, Clippy backs this up: `clippy::manual_isolate_lowest_one` (complexity, warn-by-default) flags the `x & x.wrapping_neg()` idiom and suggests `isolate_lowest_one`.
 
+## `<uN>::funnel_shl` / `<uN>::funnel_shr` — 1.101
+
+**Shift a double-width value made of two integers and keep one half.** `hi.funnel_shl(lo, n)` shifts `hi:lo` left and returns the high half; `hi.funnel_shr(lo, n)` shifts it right and returns the low half.
+
+```rust
+// Before — `lo >> 64` overflows when n == 0, so real code needs a branch
+let out = if n == 0 { hi } else { (hi << n) | (lo >> (u64::BITS - n)) };
+
+// After (1.101+) — correct for n == 0
+let out = hi.funnel_shl(lo, n);
+
+assert_eq!(0x12345678u32.funnel_shl(0x9ABCDEF0, 8), 0x3456789A);
+assert_eq!(0x12345678u32.funnel_shr(0x9ABCDEF0, 8), 0x789ABCDE);
+```
+
+For big-integer shifts, bit readers, and hash mixing. Unsigned types only, `const fn`. `n >= BITS` panics with overflow checks on and wraps modulo `BITS` without them. `unchecked_funnel_shl` / `unchecked_funnel_shr` are the `unsafe` forms (undefined behavior when `n >= BITS`). For a plain rotation keep `rotate_left` / `rotate_right`, which accept any `n`.
+
+## `NonZero` reference, slice, and array conversions — 1.101
+
+**Validate a whole slice or array as non-zero in one step, without copying the slice.**
+
+```rust
+use std::num::NonZero;
+
+// Before — allocates a new Vec
+let ids: Vec<NonZero<u32>> = raw.iter().copied().map(NonZero::new)
+    .collect::<Option<_>>().ok_or(Error::ZeroId)?;
+
+// After (1.101+)
+let ids: &[NonZero<u32>] = raw.try_into()?;              // raw: &[u32]
+let ports: [NonZero<u16>; 2] = [80u16, 443].try_into()?;
+let plain: [u16; 2] = ports.into();                      // infallible way back
+```
+
+Also `TryFrom<&T> for &NonZero<T>` and `From<&NonZero<T>> for &T`. The error is `TryFromIntError` and does not report which element was zero. There is no `From<&[NonZero<T>]> for &[T]`.
+
 ## `NonZero<{integer}>::from_str_radix` — 1.98
 
 **Parse a non-zero integer in any base directly into `NonZero` — one step, `const fn`.**

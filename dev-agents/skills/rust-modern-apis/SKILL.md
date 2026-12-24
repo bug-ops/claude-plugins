@@ -1,10 +1,10 @@
 ---
 name: rust-modern-apis
-description: Reference for stable Rust APIs added in versions 1.89 through 1.100 (August 2025 - November 2026). Use whenever writing, reviewing, or refactoring Rust code when MSRV allows, to replace patterns that were verbose before newer APIs existed.
-when_to_use: Modernizing Rust code, upgrading MSRV, "the latest Rust features", "can this be simpler in modern Rust?", or seeing manual UTF-8 truncation, path extension manipulation, advisory file locking via external crates, ignored `retain` removal results, `try_into().unwrap()` for fixed arrays, `compare_exchange` loops for atomic update, `cfg_if` crate usage, matching `0`/`1` to `bool`, `assert!(matches!(...))` in tests, hand-rolled bit-manipulation idioms, chained `strip_prefix`/`strip_suffix`, `.map(f).unwrap_or_default()`, the `itoa` crate, manual UTF-16LE/BE decoding, the `filetime` crate, `from_utf8_lossy(&v).into_owned()`, `Box::into_raw` + `NonNull::new_unchecked` pairs, `strip_prefix(..).unwrap_or(s)`, `Result<T, Infallible>`, the `scopeguard` or `allocator-api2` crates, or `(0..n).map(f).collect::<Vec<_>>()`.
+description: Reference for stable Rust APIs added in versions 1.89 through 1.101 (August 2025 - December 2026). Use whenever writing, reviewing, or refactoring Rust code when MSRV allows, to replace patterns that were verbose before newer APIs existed.
+when_to_use: Modernizing Rust code, upgrading MSRV, "the latest Rust features", "can this be simpler in modern Rust?", or seeing manual UTF-8 truncation, path extension manipulation, advisory file locking via external crates, ignored `retain` removal results, `try_into().unwrap()` for fixed arrays, `compare_exchange` loops for atomic update, `cfg_if` crate usage, matching `0`/`1` to `bool`, `assert!(matches!(...))` in tests, hand-rolled bit-manipulation idioms, chained `strip_prefix`/`strip_suffix`, `.map(f).unwrap_or_default()`, the `itoa` crate, manual UTF-16LE/BE decoding, the `filetime` crate, `from_utf8_lossy(&v).into_owned()`, `Box::into_raw` + `NonNull::new_unchecked` pairs, `strip_prefix(..).unwrap_or(s)`, `Result<T, Infallible>`, the `scopeguard`, `allocator-api2` or `sync_wrapper` crates, or `(0..n).map(f).collect::<Vec<_>>()`.
 ---
 
-# Modern Rust APIs (1.89 – 1.100)
+# Modern Rust APIs (1.89 – 1.101)
 
 This skill is a lookup table for stable Rust APIs added after 1.88. Use it when writing or reviewing Rust code — replace older verbose patterns with newer concise ones where the project's MSRV allows.
 
@@ -98,6 +98,17 @@ Scan for these code shapes first. Each points to a concrete API that replaces it
 | `MaybeUninit::uninit().assume_init()` / `mem::zeroed()` to produce a ZST | `unsafe { mem::conjure_zst::<T>() }` | 1.100 | [maybe-uninit.md](references/maybe-uninit.md) |
 | `&*cell.get()` / `&mut *cell.get()` / `ptr::replace(cell.get(), v)` on `UnsafeCell` | `cell.as_ref_unchecked()` / `as_mut_unchecked()` / `replace(v)` | 1.100 | [maybe-uninit.md](references/maybe-uninit.md) |
 | `cargo-machete` / `cargo-udeps` in CI only for unused `[dependencies]` | built-in `cargo::unused_dependencies` lint (`[lints.cargo]`) | 1.100 | [compiler-cargo.md](references/compiler-cargo.md) |
+| `sync_wrapper` crate, or a `Mutex<T>` field only used via `&mut self` to satisfy a `Sync` bound | `std::sync::SyncView<T>` | 1.101 | [sync.md](references/sync.md) |
+| `if i < v.len() { Some(v.remove(i)) } else { None }` | `v.try_remove(i)` | 1.101 | [collections.md](references/collections.md) |
+| `position(..)` + two slice ranges to split bytes at a delimiter | `slice.split_once(pred)` / `rsplit_once(pred)` | 1.101 | [slices.md](references/slices.md) |
+| `s.chars().collect::<Vec<_>>().into_iter()` to get an owned `char` iterator | `s.into_chars()` | 1.101 | [strings.md](references/strings.md) |
+| Wrapper type or `format!` inside a manual `Debug` impl to customize one field | `.field_with(name, \|f\| ..)` / `entry_with` / `value_with` | 1.101 | [formatting.md](references/formatting.md) |
+| `cstr.to_string_lossy()` only to print it | `cstr.display()` | 1.101 | [formatting.md](references/formatting.md) |
+| `(hi << n) \| (lo >> (BITS - n))` with a special case for `n == 0` | `hi.funnel_shl(lo, n)` / `funnel_shr` | 1.101 | [arithmetic.md](references/arithmetic.md) |
+| `.map(NonZero::new).collect::<Option<Vec<_>>>()` to validate a slice | `<&[NonZero<T>]>::try_from(slice)` (also arrays) | 1.101 | [arithmetic.md](references/arithmetic.md) |
+| `ptr.cast::<U>()` guarded by a manual alignment check; `ptr::slice_from_raw_parts(p, n)` | `p.try_cast_aligned::<U>()`; `p.cast_slice(n)` | 1.101 | [maybe-uninit.md](references/maybe-uninit.md) |
+| `--remap-path-prefix` in `RUSTFLAGS` to hide local paths | `trim-paths = "object"` in the profile | 1.101 | [compiler-cargo.md](references/compiler-cargo.md) |
+| Separate crate or profile override only to optimize one function for size or speed | `#[optimize(size)]` / `#[optimize(speed)]` | 1.101 | [compiler-cargo.md](references/compiler-cargo.md) |
 
 ## Version → MSRV gate
 
@@ -117,6 +128,7 @@ When suggesting an API, check MSRV first. Quick reference:
 - **MSRV 1.98+**: `str::substr_range`/`slice::subslice_range`, `strip_circumfix` (str + slices), `String::from_utf16le`/`from_utf16be` (+ `_lossy`), integer `format_into` + `core::fmt::NumBuffer`, float `algebraic_*` ops (const), `NonZero::from_str_radix` (const), `Option/Result::map_or_default`, `bool::ok_or`/`ok_or_else`, atomic `from_mut`/`get_mut_slice`/`from_mut_slice`, `Box::as_ptr`/`as_mut_ptr`, `PathBuf::into_string`, `Path::is_empty`
 - **MSRV 1.99+**: `String::from_utf8_lossy_owned`, `FromUtf8Error::into_utf8_lossy`, `fs::set_times`/`set_times_nofollow`, `Box::into_non_null`/`from_non_null`, `Vec::into_parts`/`from_parts`, `IntoIterator for Box<[T; N]>`, `VecDeque::retain_back`, `FusedIterator for StepBy`, `mem::size_of_val_raw`/`align_of_val_raw`, `Layout::for_value_raw`, `core::ffi::VaList` + C-variadic fn definitions
 - **MSRV 1.100+**: never type `!` in any type position (`Infallible` = `!`), `std::alloc::Allocator` + `Box::new_in` / `Vec::new_in` / `Vec::with_capacity_in` and the `*_in` / `*_with_allocator` raw-parts forms, `mem::DropGuard`, `mem::conjure_zst`, `UnsafeCell::replace`/`as_ref_unchecked`/`as_mut_unchecked`, `Box::take`, `Box::map`/`Rc::map`/`Arc::map`, `trim_prefix`/`trim_suffix` (str, slices) and `Path::trim_prefix`, `Vec::from_fn`, `bool::toggle`, `Default for Once`, `PartialEq<Cow<[U]>>` for `Vec`/`&[T]`, `extern "custom"`, Cargo `[lints.cargo]` + `min-publish-age`
+- **MSRV 1.101+**: `sync::SyncView`, `String::into_chars`, `Vec::try_remove`, `slice::split_once`/`rsplit_once`, `Debug` builder `field_with`/`entry_with`/`key_with`/`value_with`, `CStr::display`, unsigned `funnel_shl`/`funnel_shr`, `NonZero` slice/array/reference conversions, pointer `try_cast_aligned`/`cast_slice`, `#[optimize]`, `#[inline(always)]` with `#[target_feature]`, `Fn` traits for non-Rust ABIs, Cargo `trim-paths` (older Cargo rejects the manifest) and `build.profile`
 
 Full changelog by version lives in [references/changelog.md](references/changelog.md) if you need to explain a release to the user or find something not in the trigger table.
 
@@ -128,7 +140,7 @@ Don't push the replacement if:
 - **Unsafe rules forbid it.** If the project has `unsafe_code = "deny"` (check `Cargo.toml` `[workspace.lints]`), skip APIs that require `unsafe` blocks even if they'd be shorter — e.g., `Box::new_zeroed` returns `Box<MaybeUninit<T>>` and requires `unsafe { assume_init() }` afterward.
 - **The old pattern is load-bearing.** Sometimes `retain` with a side effect inside the closure is intentional for atomicity under a lock. Read the surrounding code before proposing `extract_if`.
 - **The types don't match.** `tokio::sync::RwLock` does not have `downgrade` — that's `std::sync::RwLock` only. Similarly, `parking_lot::RwLock` has its own upgrade/downgrade API, not the std one.
-- **The stable surface is narrower than the name suggests.** The 1.100 allocator API covers `Box` and `Vec` only — `Rc::new_in`, `Arc::new_in`, `String`, and map types in a custom allocator still need a polyfill crate. Check [allocators.md](references/allocators.md) before proposing a migration.
+- **The stable surface is narrower than the name suggests.** The allocator API (1.100, unchanged in 1.101) covers `Box` and `Vec` only — `Rc::new_in`, `Arc::new_in`, `String`, and map types in a custom allocator still need a polyfill crate. Check [allocators.md](references/allocators.md) before proposing a migration. `Result::into_ok` / `into_err` are not stable in 1.101, although the official release notes list them.
 - **The lenient form hides an error.** `trim_prefix` / `Path::trim_prefix` return the input unchanged when the prefix is absent. Where a missing prefix must be detected (path-traversal checks, protocol framing), `strip_prefix` + `?` is the correct code, not legacy.
 - **Context is a test or benchmark.** Low value to change test code for style alone unless the test is flaky because of the old pattern.
 
@@ -150,7 +162,7 @@ Don't produce walls of diffs for trivial cosmetic changes. Batch suggestions log
 
 Read these only when you need the details. Each file covers one domain across all versions:
 
-- [references/changelog.md](references/changelog.md) — full release notes by version (1.89-1.100) — use when the user asks about a specific release
+- [references/changelog.md](references/changelog.md) — full release notes by version (1.89-1.101) — use when the user asks about a specific release
 - [references/paths.md](references/paths.md) — `Path`/`PathBuf` API additions (1.91 mainly, `trim_prefix` in 1.100)
 - [references/strings.md](references/strings.md) — `str` and `char` additions
 - [references/time.md](references/time.md) — `Duration` additions
@@ -159,11 +171,11 @@ Read these only when you need the details. Each file covers one domain across al
 - [references/collections.md](references/collections.md) — Vec/VecDeque/BTree/HashMap additions
 - [references/slices.md](references/slices.md) — `[T]` and `[MaybeUninit<T>]` APIs
 - [references/io-files.md](references/io-files.md) — `File::lock`, pipe, seek additions
-- [references/sync.md](references/sync.md) — `LazyLock`, `RwLock`, atomics, `Pin<Box<T>>` Default, `Box::new_zeroed`, `Box::take`, `Box::map`/`Rc::map`/`Arc::map`
+- [references/sync.md](references/sync.md) — `LazyLock`, `RwLock`, atomics, `Pin<Box<T>>` Default, `Box::new_zeroed`, `Box::take`, `Box::map`/`Rc::map`/`Arc::map`, `SyncView`
 - [references/allocators.md](references/allocators.md) — `Allocator` trait, `Box::new_in`/`Vec::new_in`, what is still unstable (1.100)
 - [references/net.md](references/net.md) — IP address constructors and network APIs
-- [references/formatting.md](references/formatting.md) — `fmt::from_fn`, debug formatting changes
+- [references/formatting.md](references/formatting.md) — `fmt::from_fn`, `Debug` builder closures, `CStr::display`, debug formatting changes
 - [references/assertions.md](references/assertions.md) — `assert_matches!` / `debug_assert_matches!` test macros
 - [references/results.md](references/results.md) — `Result::flatten`, never type `!`, `DropGuard`, and error-handling additions
-- [references/maybe-uninit.md](references/maybe-uninit.md) — `MaybeUninit` slice operations, `conjure_zst`, `UnsafeCell` accessors
-- [references/compiler-cargo.md](references/compiler-cargo.md) — rustc/Cargo improvements (lld default, build-dir, Cargo lints, dependency cooldowns, etc.) that don't require code changes but affect builds
+- [references/maybe-uninit.md](references/maybe-uninit.md) — `MaybeUninit` slice operations, `conjure_zst`, `UnsafeCell` accessors, pointer casts
+- [references/compiler-cargo.md](references/compiler-cargo.md) — rustc/Cargo improvements (lld default, build-dir, Cargo lints, dependency cooldowns, `#[optimize]`, `trim-paths`, etc.) that don't require code changes but affect builds

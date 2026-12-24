@@ -170,6 +170,20 @@ let squares = Vec::from_fn(n, |i| i * i);
 
 `Vec::from_fn(length, f: impl FnMut(usize) -> T)`. The closure is called once per index in ascending order, so it may carry mutable state. This is the answer to "`vec![expr; n]` needs `Clone`": `vec!` evaluates `expr` once and clones it, `from_fn` evaluates per element — required for `Mutex`, `AtomicU64`, channels, and anything that must be distinct per slot. Keep `vec![x; n]` for cheap `Clone` values, and keep the iterator chain when the source is not a plain `0..n` range.
 
+## `Vec::try_remove` — 1.101
+
+**`remove` that returns `None` for an out-of-range index instead of panicking.**
+
+```rust
+// Before
+let item = if idx < v.len() { Some(v.remove(idx)) } else { None };
+
+// After (1.101+)
+let item = v.try_remove(idx);
+```
+
+Same O(n) shift as `remove`; `swap_remove` has no `try_` form. `VecDeque::remove` already returns `Option`. Keep `remove` where a bad index is a bug that should panic.
+
 ## `PartialEq<Cow<'_, [U]>>` for `Vec<T, A>` / `&[T]` / `&mut [T]` — 1.100
 
 Slice-`Cow` comparisons now work with the `Cow` on the right-hand side; previously only `cow == vec` compiled:
@@ -185,6 +199,16 @@ Removes `&*cow` / `.as_ref()` noise and argument-order juggling in `assert_eq!`.
 ## Allocator-aware `Vec` — 1.100
 
 `Vec::new_in`, `Vec::with_capacity_in`, `Vec::allocator`, and the `*_with_allocator` / `*_in` raw-parts forms are stable. See [allocators.md](allocators.md).
+
+Since 1.101 the iterator type `std::vec::IntoIter<T, A>` can be named with a custom allocator (for example, as a struct field) and has `allocator()`.
+
+## `Vec::into_boxed_slice` in-place guarantee — 1.101
+
+When `len() == capacity()`, the conversion is documented to keep the allocation, so pointers into the buffer stay valid. With spare capacity it may still reallocate.
+
+## `const` `len` / `is_empty` on collections — 1.101
+
+`VecDeque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, and `LinkedList` can be asked for `len()` and `is_empty()` in `const` contexts.
 
 ## `btree_map::Entry::insert_entry` / `VacantEntry::insert_entry` — 1.92
 

@@ -71,6 +71,37 @@ assert_eq!((-1972i32).format_into(&mut buf), "-1972");
 
 Available on all integer types (`u8`–`u128`, `i8`–`i128`, `usize`/`isize`). Reach for it in hot paths that build protocol lines, log records, or keys — anywhere `to_string()` shows up in a profile or `itoa` sits in `Cargo.toml` for this reason alone. For one-off formatting, `to_string()`/`write!` remain fine.
 
+`NumBuffer` implements `Default` since 1.101.
+
+## `field_with` / `entry_with` / `key_with` / `value_with` on `Debug` builders — 1.101
+
+**Format one field of a manual `Debug` impl with a closure — no wrapper type, no `format!` allocation.**
+
+```rust
+impl fmt::Debug for Session {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Session")
+            .field("id", &self.id)
+            // Before: .field("token", &format_args!("<{} bytes>", self.token.len()))
+            .field_with("token", |f| write!(f, "<{} bytes>", self.token.len()))
+            // Before: a newtype with its own Debug impl
+            .field_with("items", |f| {
+                f.debug_list().entries(self.items.iter().take(2)).finish_non_exhaustive()
+            })
+            .finish()
+    }
+}
+// Session { id: 1, token: <3 bytes>, items: [1, 2, ..] }
+```
+
+| Builder | Methods |
+|---|---|
+| `DebugStruct`, `DebugTuple` | `field_with` |
+| `DebugList`, `DebugSet` | `entry_with` |
+| `DebugMap` | `key_with`, `value_with` |
+
+The closure is `FnOnce(&mut Formatter<'_>) -> fmt::Result` and nested output keeps the `{:#?}` indentation. Good for redacting secrets, shortening long collections, and hex fields. `format_args!` remains fine for a single inline format string.
+
 ## `Debug` impl for raw pointers now prints metadata — 1.87
 
 **Compatibility note.** `Debug` for `*const T` / `*mut T` now prints pointer metadata (length for slice pointers, vtable for trait object pointers) in addition to the address:
@@ -132,3 +163,17 @@ println!("{}", my_osstr.display());  // lazy, no allocation
 ```
 
 Like `Path::display`, it replaces invalid bytes with U+FFFD rather than panicking on non-UTF-8.
+
+## `CStr::display` — 1.101
+
+The same for C strings; it replaces `c_str.to_string_lossy()` when the result is only printed:
+
+```rust
+// Before
+eprintln!("driver: {}", name.to_string_lossy()); // allocates if not valid UTF-8
+
+// After (1.101+)
+eprintln!("driver: {}", name.display());
+```
+
+Returns `ffi::c_str::Display`; invalid UTF-8 is printed as U+FFFD, while its `Debug` output escapes the bytes (`"a\xffb"`).

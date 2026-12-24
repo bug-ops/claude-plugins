@@ -150,6 +150,30 @@ struct Registry {
 }
 ```
 
+## `std::sync::SyncView` — 1.101
+
+**Make a `Send` but not `Sync` value `Sync` at no runtime cost, by allowing access only through `&mut`. Replaces the `sync_wrapper` crate and `Mutex` fields that are never locked concurrently.**
+
+```rust
+use std::sync::{SyncView, mpsc::Receiver};
+
+// Before — Mutex only to satisfy a `Sync` bound (or sync_wrapper::SyncWrapper)
+struct Inbox { name: String, rx: Mutex<Receiver<Job>> }
+
+// After (1.101+)
+struct Inbox { name: String, rx: SyncView<Receiver<Job>> }
+
+impl Inbox {
+    fn name(&self) -> &str { &self.name }                       // shared access to other fields
+    fn next(&mut self) -> Option<Job> { self.rx.as_mut().recv().ok() }
+}
+```
+
+- `SyncView::new`, `From<T>`, `as_mut()`, `into_inner()`; `from_mut(&mut T)` wraps in place; `as_pin_mut` / `from_pin_mut` for pinned values.
+- `SyncView<F>` is itself a `Future` when `F` is one — the usual fix for "future is not `Sync`" with a boxed `dyn Future + Send`.
+- `&SyncView<T>` gives nothing when `T` is not `Sync`; `as_ref()` exists only for `T: Sync`. `Debug` prints `SyncView { .. }`.
+- It does not add `Send`, and it does not replace a `Mutex` that is really locked from `&self`.
+
 ## `LazyLock::get` / `LazyCell::get` — 1.94
 
 **Check initialization without forcing it.**

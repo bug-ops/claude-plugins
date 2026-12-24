@@ -145,6 +145,24 @@ let m: &mut T = unsafe { cell.as_mut_unchecked() };
 
 All three are `const unsafe fn` taking `&self`; the aliasing obligations are unchanged (no live `&mut` while reading, no other reference while writing, no data races). They mirror the raw-pointer `as_ref_unchecked` / `as_mut_unchecked` from 1.95 and make each `unsafe` site say what it does. Relevant only when implementing a cell, lock, or lock-free structure.
 
+## Pointer `try_cast_aligned` / `cast_slice` — 1.101
+
+**Checked pointer casts and pointer-to-slice conversion as methods on `*const T`, `*mut T`, and `NonNull<T>`.**
+
+```rust
+// Before
+let words = if p.cast::<u32>().is_aligned() { Some(p.cast::<u32>()) } else { None };
+let raw = std::ptr::slice_from_raw_parts(p, len);
+let nn = NonNull::slice_from_raw_parts(start, len);
+
+// After (1.101+)
+let words: Option<*const u32> = p.try_cast_aligned::<u32>();
+let raw: *const [u8] = p.cast_slice(len);
+let nn: NonNull<[u8]> = start.cast_slice(len);
+```
+
+All are safe to call; only the later dereference is `unsafe`. `try_cast_aligned` checks alignment only — not size, provenance, or bit validity — and is not `const`. `cast_slice` is `const` and takes the length in elements, not bytes. For plain-data byte casts, `bytemuck` / `zerocopy` remain the safe choice.
+
 ## When to use MaybeUninit at all
 
 - **Custom collections** where you grow capacity before filling (similar to `Vec`'s internal layout).
