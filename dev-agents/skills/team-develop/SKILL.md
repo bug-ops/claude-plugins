@@ -260,9 +260,9 @@ TaskUpdate(taskId: "implement-{b}", addBlockedBy: ["acceptance-tests"])
 // update validate-* to block on all implement-* tasks (validate-live also keeps verify-contract)
 
 Agent(subagent_type: "dev-agents:developer", name: "developer-a",
-  prompt: "{template}\n\nImplement only: {a description}. Do NOT touch modules owned by parallel developers.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
+  prompt: "{template}\n\nImplement only: {a description}. Do NOT touch modules owned by parallel developers. Other developers share this working tree: hand off on the quick check set, the lead runs the full suite.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
 Agent(subagent_type: "dev-agents:developer", name: "developer-b",
-  prompt: "{template}\n\nImplement only: {b description}. Do NOT touch modules owned by parallel developers.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
+  prompt: "{template}\n\nImplement only: {b description}. Do NOT touch modules owned by parallel developers. Other developers share this working tree: hand off on the quick check set, the lead runs the full suite.\n\nSpec: {spec}\n\nProtected tests: {paths from .local/protected-tests, or omit the line} — never edit them.\n\nParents:\n{parents}")
 ```
 
 WAIT for ALL parallel developers before validation: their handoffs are the parents of every validator.
@@ -278,6 +278,20 @@ TaskUpdate(taskId: "implement", owner: "developer", status: "in_progress")
 ```
 
 WAIT for developer's handoff.
+
+## Step 5.5: Baseline Checks
+
+Validators and the reviewer reuse one full-suite result instead of each running their own. After the last developer handoff, the holdout tests of Step 4.6, and your changelog and version edits, and before Step 6, run every check of the full check suite on the working tree through the check records of the `agent-handoff` skill, one call per check:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/skills/agent-handoff/scripts/check-run.sh" .local/handoff/{run-id} '<command>'
+```
+
+The commands are the project's CI-matching ones, otherwise the **Full check suite** line of `${CLAUDE_PLUGIN_ROOT}/skills/stack/references/{profile}/toolchain.md`, for each profile in `{stack}`. After a single developer whose code nobody changed since, every check answers `REUSED` at once; add `--ignore '*.md'` when only the changelog changed and the check does not read Markdown. After parallel tracks this is the first full run: their developers hand off on the quick check set.
+
+A failure goes to the developer that owns the failing code (Fix routing) with the command and the log path; repeat the step after its handoff. After 3 failed attempts, ask the user. Do not start Step 6 on a red baseline, and do not edit the working tree while validators run: every edit invalidates the records.
+
+Repeat this step after every fix round (Step 8), scope-gate removal, and Step 6.5 fix, before the next agent checks the code. It applies to every chain with a developer step.
 
 ## Step 6: Parallel Validation (spawn all simultaneously)
 
@@ -342,7 +356,7 @@ SendMessage(to: "developer", summary: "Fix review issues",
 
 `{rethink}` is empty in round 1. From round 2 on, when the reviewer reports again a bug class it reported in an earlier round, it is: ` Bug class {class} came back after a fix: before patching, reconsider the approach, record the alternative under Approach Rethink, and implement the better design.`
 
-WAIT for the developer's new handoff. When the fix diff changes logic (not only names, comments, or formatting), `SendMessage` the fix diff to `impl-critic` and `tester` (where the chain has them) to re-check it, and to `live-tester` when it ran in Step 6, and WAIT for all of them. Apply the Evidence check (Step 4) to what they report. Run the Scope gate (Step 6) again on every new Scope Ledger entry from the impl-critic re-check, and settle each before the reviewer re-review. Then pass to the reviewer:
+WAIT for the developer's new handoff and repeat the Baseline Checks (Step 5.5). When the fix diff changes logic (not only names, comments, or formatting), `SendMessage` the fix diff to `impl-critic` and `tester` (where the chain has them) to re-check it, and to `live-tester` when it ran in Step 6, and WAIT for all of them. Apply the Evidence check (Step 4) to what they report. Run the Scope gate (Step 6) again on every new Scope Ledger entry from the impl-critic re-check, and settle each before the reviewer re-review. Then pass to the reviewer:
 
 ```
 SendMessage(to: "reviewer", summary: "Re-review after fixes",
@@ -359,7 +373,7 @@ After the reviewer approves and before Step 9, spawn `sdd-orchestrator` (`name: 
 
 Only after reviewer approves and Step 8.5 is done. Delete `.local/protected-tests` if it still exists; the commit includes the spec files Step 8.5 changed. When the approved handoff lists NITPICKs the formatter fixes, have the developer run the profile's formatter and linter first, with no re-review. Read `.claude/rules/commits-and-issues.md` if it exists.
 
-Claude Code tells you to run the project `verify` skill before committing. The reviewer's check-suite run on the approved diff (plus `live-tester`, if it ran on the final diff) covers it; run the skill's "Before a commit" path only when no check-suite run has seen the final diff.
+Claude Code tells you to run the project `verify` skill before committing. The check records of the final diff (plus `live-tester`, if it ran on it) cover it: repeat the Baseline Checks (Step 5.5) right before the commit. Unchanged code answers `REUSED`, and a formatter pass, a spec sync, or a rebase since the review runs again exactly what it invalidated. The commit itself does not change the tree id, so the push needs no new run.
 
 ```bash
 git add <explicit paths>   # never `git add -p`: interactive

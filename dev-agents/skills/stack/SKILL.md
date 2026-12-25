@@ -118,3 +118,13 @@ The plugin starts a language server for each profile (`.lsp.json`): rust-analyze
 - **No server** — when no diagnostics arrive, or the `LSP` tool is absent (the server binary is not installed, or your session has no LSP access), say so once in your handoff and get the same facts from the type-check command. Never install a server and never edit `.lsp.json` to get one.
 
 The **Language Server** section of each profile's `toolchain.md` names the server, what it needs, what to ask it, and its limits.
+
+## 8. Quick checks and the full suite (every profile)
+
+Binding for every role that edits code or runs checks. `toolchain.md` defines both sets.
+
+- **While you edit** — run only the **quick check set**, scoped to the packages, modules, or files you touched. Never run the full suite to see whether an intermediate edit works.
+- **Before handoff** — run the **full check suite** once, after the last edit, self-review and formatting included. When it fails, fix the code with the quick set and the failing check alone, then complete the suite on the final code.
+- **Parallel tracks** — a developer that shares the working tree with other running developers does not run the full suite: the tree changes under it, so the result proves nothing. It hands off on the quick set, and the lead runs the suite once after all tracks finish.
+- **Never repeat** — the full suite and the dependency audit run through the check records of the `agent-handoff` skill (Check Records), which reuse a pass on unchanged code. This holds for validators, reviewers, and the lead as well.
+- **Keep the build cache** — do not clean build output (`cargo clean`, `rm -rf node_modules`) before handoff: the next agent would rebuild from nothing. Cleanup belongs to the end of the run; a nearly full disk is the only exception.

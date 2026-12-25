@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-4.4.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-4.5.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau%20%7C%20Lean-orange)](#stack-profiles)
 
@@ -49,7 +49,8 @@ Every agent (except `sdd-orchestrator` and `tech-writer`) loads the `stack` skil
 3. **Project rules win** — `CLAUDE.md`, `.claude/rules/`, the CI workflow, and manifest scripts override profile defaults.
 4. **Post-quantum cryptography** — when a task touches cryptography (TLS, key exchange, signatures, encryption, tokens, certificates, or a dependency, config, or CI step that provides them), every agent requires the NIST standards (ML-KEM, ML-DSA or SLH-DSA, hybrid `X25519MLKEM768` in TLS), reports each `PQC gap` instead of accepting it silently, and keeps a `pqc`-labelled risk issue open with the researched way out. The libraries, versions, and check commands per language are in the "Post-Quantum Cryptography" section of each profile's `toolchain.md`.
 5. **Language server** — every agent reads the diagnostics Claude Code reports after each edit and fixes what its change introduced. It asks the server (hover, go to definition, find references, go to implementation) instead of assuming types and dependency APIs, and the type-check command stays the gate: the server can run with other settings or another version than CI. When no server is available, the agent says so once in its handoff and gets the same facts from the command. The server, what it needs, and its limits per language are in the "Language Server" section of each profile's `toolchain.md`; see [LSP Support](#lsp-support).
-6. **Evidence** — every handoff starts its Context with `Stack: rust (toolchain, developer, rust-modern-apis)`, so the lead and downstream agents can verify the rules were applied.
+6. **Quick checks and the full suite** — while an agent edits, it runs only the profile's quick check set on the packages and files it touched. The full check suite runs once, on the final code before handoff, and a pass is reused by later agents while the code stays the same (see [Check records](#handoff-protocol)).
+7. **Evidence** — every handoff starts its Context with `Stack: rust (toolchain, developer, rust-modern-apis)`, so the lead and downstream agents can verify the rules were applied.
 
 | Profile | Covers | Version policy | Knowledge skills |
 |---|---|---|---|
@@ -322,6 +323,8 @@ status: completed · follow_ups: 0
 Designed type-driven user management system
 ```
 
+**Check records.** Agents run the full check suite and the dependency audit through `skills/agent-handoff/scripts/check-run.sh <handoff dir> '<command>'`. It appends the command, exit status, and git tree id of the working tree (untracked files included, `.local/` and ignored files left out) to `checks.jsonl` in the handoff directory and keeps the output under `checks/`. When the same command already passed on the same tree within 24 hours, it prints `REUSED` instead of running, so the developer, the validators, the reviewer, and the lead share one run. A commit keeps the tree id; any code edit changes it. Failures and runs during which the code changed are never reused, `--ignore '*.md'` disregards Markdown-only edits, `--force` runs anyway, and `--status` lists the checks of the current code. Without `git` or `jq` the command runs unrecorded. If your permission rules allow commands such as `cargo` by prefix, add a rule for the script. `.github/scripts/test-check-run.sh` runs in the CI validate job.
+
 Handoff files preserve context when one agent delegates work to another, ensuring no information is lost between agent transitions. In an orchestrated run, the [handoff gate](#hooks) sends back an agent that stops without writing one.
 
 ## Skills
@@ -413,6 +416,7 @@ Handoff protocol for multi-agent development. Enables structured communication b
 - Short Handoff block to the caller (`status · verdict · follow_ups`) that the lead routes on; no `next_agent` or `next_task`
 - Agent-specific output schemas
 - Status tracking (completed, blocked, needs_discussion)
+- Check records: `scripts/check-run.sh` records each check with the git tree id of the code, and later agents reuse a pass on unchanged code
 - Run directories: agents write to the `Handoff dir:` of their prompt and never read an earlier run
 - Teammate rules ("In an Agent Team"): reporting to the lead, code ownership, allowed peer messages, task updates, shutdown
 - Follow-ups: every agent records out-of-scope defects, needed work, and new TODO markers in a `## Follow-ups` section counted by `follow_ups`; the critic confirms or rejects each one, and the reviewer files the confirmed ones

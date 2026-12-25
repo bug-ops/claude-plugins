@@ -30,7 +30,7 @@ Spawn order:
 1. `Agent(architect, "Refactor plan for: {desc}")` — WAIT. **Skip entirely** if user already named the renames/moves/extractions.
 2. `Agent(developer)` — WAIT.
 3. Spawn **in parallel** after developer, both report-only (do NOT edit source):
-   - `Agent(testing-engineer, "Run full test suite, confirm no behavioral changes")`.
+   - `Agent(testing-engineer, "Confirm the full suite passed on this code (check records) with no test edited or removed, and report behavioral drift")`.
    - `Agent(subagent_type: "dev-agents:critic", name: "impl-critic", "Critique the refactor: confirm behavior is preserved, flag any hidden semantic drift")`.
    WAIT for BOTH handoffs.
 4. `Agent(code-reviewer)` — with the tester and impl-critic handoffs as parents. WAIT.

@@ -45,6 +45,7 @@ jobs:
           bash .github/scripts/test-hooks-rules.sh
           bash .github/scripts/test-handoff-gate.sh
           bash .github/scripts/test-usage-log.sh
+          bash .github/scripts/test-check-run.sh
           bash .github/scripts/test-docs-acceptance.sh
           bash bench/selftest.sh
 

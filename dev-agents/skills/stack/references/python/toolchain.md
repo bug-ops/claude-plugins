@@ -39,7 +39,9 @@ Prefer the project's task runner (`justfile`, `Makefile`, `noxfile.py`, `tox.ini
 | Package check | `twine check dist/*`, `check-wheel-contents dist/*.whl` |
 | Public API breakage | `griffe check <package> -a <last-release-tag>` (when available); `<run> pyright --verifytypes <package> --ignoreexternal` for type completeness |
 
-**Full check suite** (run before handing off code; must match CI): format check, lint, type check, tests, doc tests when configured, build when the distribution is published. When the CI workflow runs other commands, extras, or env vars, use those exactly.
+**Quick check set** (while editing): `<run> ruff check <files>`, the type check, and `<run> pytest <test files or directory of the touched package>`, narrowed with `-k <name>` while one test is in focus.
+
+**Full check suite** (once, on the final code before handoff; must match CI): format check, lint, type check, tests, doc tests when configured, build when the distribution is published. When the CI workflow runs other commands, extras, or env vars, use those exactly.
 
 ## Documentation Conventions
 

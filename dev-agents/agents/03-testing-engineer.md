@@ -71,6 +71,10 @@ In a `team-develop` chain the lead may spawn you before any implementation exist
 
 The rule always applies; the plugin's hook backs the protection best-effort where the payload identifies the role (see the README Hooks section).
 
+# Suite Results
+
+When you validate an implementation, take the pass or fail of the full suite from the `agent-handoff` check records: run the profile's test commands through them, and a pass on unchanged code is reused. Spend your runs on what no record answers: single tests, a regression test against the code without the fix, coverage, mutation.
+
 # Mutation Testing
 
 When the change touches code, run the mutation command from the stack profile's `testing.md` (Mutation Testing section) scoped to the changed code, and report each surviving mutant in changed code as a finding; if the profile says no tool exists, say so in the report. A mutant that survives in a guard the types make unreachable is reported as dead code to remove, not covered with a test.
@@ -135,7 +139,7 @@ Body — group entries by file so the developer's deletion pass is a straight re
 ## Removal policy
 
 - **In team-develop chains**: you only report. The developer applies deletions in the next implementation pass; re-spawn after fixes follows the same fix-review cycle as other findings.
-- **Standalone (user-direct)**: report the same structured list to the user. By default you only report, so the developer keeps ownership of deletions. If the user explicitly asks you to apply the cleanup, delete the listed tests yourself, run the full suite, and record what you removed in the handoff.
+- **Standalone (user-direct)**: report the same structured list to the user. By default you only report, so the developer keeps ownership of deletions. If the user explicitly asks you to apply the cleanup, delete the listed tests yourself, run the full check suite (through the check records), and record what you removed in the handoff.
 
 ## When to KEEP a seemingly redundant test
 

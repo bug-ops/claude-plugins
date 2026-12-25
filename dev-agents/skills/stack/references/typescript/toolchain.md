@@ -32,7 +32,9 @@ Prefer the project's `package.json` scripts (`<pm> run typecheck`, `lint`, `test
 | Package publish check | `publint`, `attw --pack` (`@arethetypeswrong/cli`), `npm pack --dry-run` |
 | Public API report | `api-extractor run` (when configured) |
 
-**Full check suite** (run before handing off code; must match CI): type check, lint, format check, unit tests, build when the package is built or published. When the CI workflow runs other scripts or env vars, use those exactly.
+**Quick check set** (while editing): the type check (it has no reliable per-file form), the linter on the touched files (`eslint <files>`, `biome check <files>`), and the related tests: `vitest related --run <files>`, `jest --findRelatedTests <files>`, or the touched package's test script in a monorepo.
+
+**Full check suite** (once, on the final code before handoff; must match CI): type check, lint, format check, unit tests, build when the package is built or published. When the CI workflow runs other scripts or env vars, use those exactly.
 
 ## Documentation Conventions
 
