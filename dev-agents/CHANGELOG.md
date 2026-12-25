@@ -9,15 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `research-protocol`: environment survey — end-of-life and new versions of languages, runtimes, toolchains, base images, and tooling, and version-floor raises justified by the APIs they unlock in the code.
-- `research-protocol`: new API adoption — dependency releases are reviewed for new APIs and matched to call sites in the project.
-- `continuous-improvement`: `environment` focus; both checks also run in `full`, and the cycle journal records them.
-- `stack`: every profile's researcher rules gain an Environment Survey section and sources for dependency API changes.
-- `init-project`: Version Support Policy section in the continuous improvement rules template.
+- `research-protocol`: environment survey — end-of-life and new versions of languages, runtimes, toolchains, base images, and tooling, and version-floor raises justified by the APIs they unlock in the code. (#146)
+- `research-protocol`: new API adoption — dependency releases are reviewed for new APIs and matched to call sites in the project. (#146)
+- `continuous-improvement`: `environment` focus; both checks also run in `full`, and the cycle journal records them. (#146)
+- `stack`: every profile's researcher rules gain an Environment Survey section and sources for dependency API changes. (#146)
+- `init-project`: Version Support Policy section in the continuous improvement rules template. (#146)
 
 ### Changed
 
-- `continuous-improvement`: in `full`, `researcher` alone files end-of-life versions and floor raises; `arch-analyst` and `security-analyst` pass theirs on.
+- `continuous-improvement`: in `full`, `researcher` alone files end-of-life versions and floor raises; `arch-analyst` and `security-analyst` pass theirs on. (#146)
 
 ## [4.3.0] - 2026-12-24
 
