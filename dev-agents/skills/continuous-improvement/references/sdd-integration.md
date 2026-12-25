@@ -20,6 +20,8 @@ The `.local/specs/` file is a local draft only.
 | Cosmetic / one-liner / typo | P3–P4 | No | — |
 | Dependency update (patch/minor) | P2–P3 | No | — |
 | Dependency update (major) | P3–P4 | No | — |
+| Environment change (drop, add, or floor raise of a language, runtime, or tool version) | any | No — the body template in the research protocol's Environment Survey | — |
+| Adoption of a new dependency API | P2–P3 | No — the issue lists API, call site, and benefit | — |
 | Dependency security advisory | P0–P1 | Yes | specify |
 
 Each sdd-orchestrator spawn preloads about 1,200 lines of skills: spawn only where the table says Yes.

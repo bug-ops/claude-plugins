@@ -126,6 +126,16 @@ lune run <script> <args> > .local/testing/debug/session.log 2>&1
 <!-- - Database: SQLite at .local/testing/data/test.db -->
 <!-- - External services: Ollama running on localhost:11434 -->
 
+## Version Support Policy
+
+<!-- Which language, runtime, and tool versions the project supports, and when a version is dropped or added. -->
+<!-- The researcher's environment survey follows it; without one it uses the ecosystem default. -->
+<!-- Example: -->
+<!-- - Rust: MSRV = stable minus 4; raised only in minor releases -->
+<!-- - Node.js: every LTS line until its end of life; production runs the newest Active LTS -->
+<!-- - Python: 3.12+ because of the customer's RHEL 10 hosts; do not propose a raise before 2027 -->
+<!-- - Base images: Debian stable -->
+
 ## Reference Projects
 
 <!-- List competitor or reference projects for competitive parity monitoring. -->

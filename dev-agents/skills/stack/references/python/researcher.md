@@ -40,6 +40,26 @@ Pins made for an old advisory (`[tool.uv] constraint-dependencies` and `override
 | Tooling evolution | release notes of uv, ruff, and the project's type checker |
 | Post-quantum support of a runtime or package | `ssl` and `hashlib` docs (version-added notes), the OpenSSL version in the release notes of python.org installers and python-build-standalone, the `cryptography` changelog, the package's changelog and upstream tracking issue |
 
+## Environment Survey
+
+- **Declared in**: `requires-python` and the `Programming Language :: Python` classifiers in `pyproject.toml`, `.python-version`, `target-version` (ruff), `pythonVersion`/`python_version` (type checker), the CI matrix, `cibuildwheel` build selectors, `python:*` and `ghcr.io/astral-sh/uv` images, the runtime setting of the hosting platform.
+- **Sources**: `https://peps.python.org/api/release-cycle.json` (status, first release, end of life per line), "What's New in Python", GitHub releases of `astral-sh/uv` and `astral-sh/ruff`.
+- **Support windows**: one release a year, in October; two years of bug fixes, then security fixes only, until five years after the release. A `security` line gets no binary installers.
+- **Floor policy**: published distributions support every line that is not end of life, and the floor moves up when a line ends in October. Some ecosystems drop lines earlier (scientific Python: about three years, SPEC 0), and their packages then block the old floor. Applications run one version: the newest one that all dependencies ship wheels for. Raising the floor of a published distribution is a breaking change by this plugin's rule, although installers fall back to the last compatible release.
+- **What a raise unlocks**: [Typing Features by Version](toolchain.md#typing-features-by-version), the backport packages in the reverse list below, `sys.version_info` branches that become dead, and the code ruff would rewrite at the higher target (below).
+- **New line**: wheels of the compiled dependencies for the new `cp3XX` tag decide when it can be added; the modules and deprecations removed in the release are in its "What's New".
+- **Tooling**: uv, ruff, the type checker, pytest, the build backend, pre-commit hook revisions.
+
+```bash
+rg -n 'requires-python|target-version|python_?[vV]ersion|Programming Language :: Python ::' -g 'pyproject.toml' -g '*.cfg' -g '*.ini' -g 'pyrightconfig.json'
+curl -s https://peps.python.org/api/release-cycle.json | jq -r 'to_entries[] | "\(.key) \(.value.status) \(.value.first_release) \(.value.end_of_life)"' | head -9
+uvx ruff check --isolated --no-cache --select UP --target-version py3XX --statistics .            # compare the counts at the current and the higher floor
+rg -n 'sys\.version_info|typing_extensions'                                                      # compatibility code
+uv run --isolated --python 3.XX <test command>                                                   # trial run, in a scratch clone
+```
+
+A project without `[build-system]` is not installed by `uv run`: set `PYTHONPATH` to its source root for the trial.
+
 ## Package Health Signals
 
 - Last release date, commit activity, maintainer count (bus factor), issue and PR response time
@@ -62,12 +82,13 @@ Pins made for an old advisory (`[tool.uv] constraint-dependencies` and `override
 | Token, signature, or certificate package with classical algorithms only (`python-jose`, `ecdsa`, `rsa`, `PyNaCl`; `PyJWT`, `joserfc`, `Authlib` used with asymmetric algorithms) | `pqc` issue (P2) |
 | Advisory only in a dev dependency not reachable at runtime | Next PR (P2) |
 | Locked version yanked; direct dependency archived or deprecated | Next PR or backlog (P2/P3), with the suggested successor |
-| Python version in `requires-python` or the CI matrix reaching end of life | Backlog research issue (P3) |
 | Untyped direct dependency with a typed successor or a stub package available | Backlog (P3/P4) |
 
 Version notes: versions follow PEP 440, and many packages use calendar versions or their own policy rather than semver — read the changelog, not the number. For `0.x` packages a minor bump is breaking. `types-*` versions track the library's version, with the last component a stub revision that can break the type check on its own. Pre-releases are skipped unless requested. Compare locked versions, not declared ranges.
 
 ## Dependency Functionality Coverage — Python Examples
+
+**New API sources**: the changelog and the `versionadded`, `versionchanged`, and `deprecated` notes in the package's documentation. Calls the locked version already deprecates show up in a test run with `-W error::DeprecationWarning -W error::PendingDeprecationWarning` and as `reportDeprecated` in pyright and basedpyright.
 
 - Schema libraries (pydantic, msgspec, attrs with cattrs): `TypeAdapter`, discriminated unions, strict mode, and `model_validate_json` replacing `json.loads` plus hand-written checks
 - `httpx`: timeouts, limits, transports, and `MockTransport` replacing hand-rolled wrappers and patches
@@ -82,7 +103,7 @@ Version notes: versions follow PEP 440, and many packages use calendar versions 
 - Type-level techniques: `Protocol`, `NewType`, `TypeIs`, `ReadOnly` and closed `TypedDict`, type parameter defaults, `@override`, `dataclass_transform`, `TypeForm`
 - Type checkers and tooling: ty, pyrefly, basedpyright, pyright, and mypy against the typing specification's conformance suite; ruff rule sets; uv workspaces and `uv audit`
 - Packaging: `pylock.toml` (PEP 751), dependency groups (PEP 735), Trusted Publishing and attestations (PEP 740), license expressions (PEP 639)
-- Runtime: the free-threaded build, the JIT, subinterpreters (`InterpreterPoolExecutor`), `lazy import`, the end-of-life schedule
+- Runtime: the free-threaded build, the JIT, subinterpreters (`InterpreterPoolExecutor`), `lazy import`
 - Performance: the sampling profiler (`profiling.sampling`), async servers, native extensions (PyO3 with maturin, Cython), vectorization
 - Ecosystem cleanup: dependencies replaceable by the standard library or lighter packages
 

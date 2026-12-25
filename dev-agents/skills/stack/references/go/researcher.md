@@ -50,6 +50,24 @@ Pins made for an old advisory or a broken release (`exclude`, a `replace` to an 
 | Tooling evolution | release notes of golangci-lint, gopls, govulncheck (`golang.org/x/vuln`), staticcheck |
 | Post-quantum support of the toolchain or a module | `crypto/tls`, `crypto/mlkem`, `crypto/mldsa`, `crypto/hpke` docs and the Go release notes, `golang.org/x/crypto` commit log (`ssh` key exchanges), the module's changelog and upstream tracking issue |
 
+## Environment Survey
+
+- **Declared in**: the `go` and `toolchain` directives of every `go.mod` and `go.work`, `go-version` or `go-version-file` in CI, `golang:*` images, `run.go` in `.golangci.*`, `GOTOOLCHAIN` in scripts, the toolchain recorded in the shipped binary (`go version -m <binary>`).
+- **Sources**: `https://go.dev/dl/?mode=json` (the supported releases and their newest patch), go.dev/doc/devel/release, the release notes, and the API list of a release (below).
+- **Support windows**: the two newest majors, one release every February and August. A major reaches end of life on the day the second one after it ships.
+- **Floor policy**: the release build uses the newest patch of a supported major, whatever the floor says. A library keeps the `go` directive at the older supported major or lower, because it forces every consumer's toolchain up; an application can move to the newest one.
+- **What a raise unlocks**: [Language Features by Version](toolchain.md#language-features-by-version), modules replaced by the standard library (the reverse list below), changed `GODEBUG` defaults (they follow the `go` directive: read them in the release notes as a behavior change), and the rewrites of `go fix`, which are gated by the directive (below).
+- **Tooling**: golangci-lint, gopls, govulncheck, staticcheck, code generators, and everything under the `tool` directive or in `tools/go.mod`.
+
+```bash
+rg -n '^(go|toolchain) ' -g 'go.mod' -g 'go.work'
+curl -s 'https://go.dev/dl/?mode=json' | jq -r '.[].version'
+curl -s https://raw.githubusercontent.com/golang/go/release-branch.go1.NN/api/go1.NN.txt          # every API added in one release
+# in a scratch clone: what the raise lets go fix modernize, and the trial run; GOTOOLCHAIN downloads into the module cache only
+go mod edit -go=1.NN && GOTOOLCHAIN=go1.NN.P go fix -diff ./...
+GOTOOLCHAIN=go1.NN.P go test ./...
+```
+
 ## Package Health Signals
 
 - Last tagged release and commit activity, maintainer count (bus factor), issue and PR response time; an archived repository
@@ -81,6 +99,8 @@ Pins made for an old advisory or a broken release (`exclude`, a `replace` to an 
 Version notes: modules follow semver, and the import compatibility rule means a breaking change requires a new major version path (`/v2`) — a breaking change inside one major is a defect to report upstream. `v0` versions promise nothing: any minor bump can break. Pseudo-versions name commits, not releases; compare their timestamps, not their numbers. `+incompatible` versions sit outside the rule. Minimal version selection picks the highest version any requirement names, so upgrading one module can raise others and the `go` directive: read the full `go.mod` diff of the scratch-clone upgrade before recommending it. Pre-releases are skipped unless requested. Compare required versions in `go.mod` (`go list -m all`), not what a developer has cached.
 
 ## Dependency Functionality Coverage — Go Examples
+
+**New API sources**: the release notes; the "added in vX.Y.Z" marks on pkg.go.dev; the exported declarations of both versions from the module cache: `go mod download -json <module>@<version> | jq -r .Dir` for each, then `diff -r` of the package directories. `staticcheck` reports calls of deprecated symbols (SA1019).
 
 - `net/http` (1.22+ method and wildcard patterns in `ServeMux`, `http.CrossOriginProtection` in 1.25) replacing a router or CSRF middleware the project uses only for basics
 - `log/slog` handlers and `slog.NewMultiHandler` (1.26) replacing logging wrappers; `context` propagation through `slog.*Context`

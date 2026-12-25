@@ -60,3 +60,5 @@ Two tables:
 2. **Known Gaps** — feature, which project(s) have it, research backing, status, linked issue, priority
 
 Update after every parity scan.
+
+`researcher` creates two more on its first run: `playbooks/environment.md` (versions of languages, runtimes, and tools with their end-of-life dates and decisions) and `playbooks/dependency-apis.md` (how far each dependency's releases have been reviewed for new APIs).
