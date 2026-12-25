@@ -10,7 +10,7 @@ This repository contains plugins that extend Claude Code's capabilities with spe
 
 ### dev-agents (`dev-agents`)
 
-[![Version](https://img.shields.io/badge/version-4.3.0-blue)](./dev-agents)
+[![Version](https://img.shields.io/badge/version-4.4.0-blue)](./dev-agents)
 [![License](https://img.shields.io/badge/license-MIT-green)](./dev-agents/LICENSE)
 
 Language-agnostic development agents covering the whole development lifecycle, with stack profiles for **Rust**, **TypeScript/JavaScript**, **Python**, **Go**, **Luau/Lua** (including Roblox), and **Lean 4**. Agents carry the process; the `stack` skill detects the project's language and loads the matching rules: toolchain commands, idioms, anti-patterns, and checklists per role. Polyglot repositories load every matching profile.
@@ -33,7 +33,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
   - **continuous-improvement** — Orchestrates live-tester + researcher + arch-analyst + security-analyst agents for a full CI cycle; `full` ends with a performance audit, and the `perf` focus runs it alone
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, bug filing
   - **rex-terminal** — Real-terminal driver loaded by live-tester and debugger: TUI apps, REPLs, prompts, interactive debuggers, and long-running servers via Rex (optional), tmux, or batch fallback
-  - **research-protocol** — Dependency monitoring, research & innovation, competitive parity
+  - **research-protocol** — Dependency monitoring, new dependency APIs, language and toolchain version support, research & innovation, competitive parity
   - **arch-inspect** — Architecture and code-quality audit protocol (type safety, modularity, testability, readability, DRY, async)
   - **security-audit** — Vulnerability audit protocol (dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain)
   - **lean-verify** — Opt-in Lean 4 formal verification (experimental): executable model as a differential-testing oracle, human-approved theorem statements traced to spec requirements, and a mechanical proof gate; loaded only when the repository has `formal/trace.yaml`
@@ -64,7 +64,7 @@ Formerly `rust-agents` (1.x). See the [migration notes](./dev-agents/README.md#m
 | sdd-orchestrator | sonnet | Full-cycle SDD orchestrator: spec/plan/tasks by default, BRD/SRS/NFR on request → knowledge base |
 | live-tester | sonnet | Live execution, anomaly detection, coverage tracking, bug filing |
 | tech-writer | sonnet | User-facing documentation with mdBook, progressive disclosure |
-| researcher | sonnet | Dependency monitoring, security advisories, research, competitive parity |
+| researcher | sonnet | Dependency monitoring, new dependency APIs, security advisories, language and toolchain versions, research, competitive parity |
 | arch-analyst | opus | Architecture audits: type system anti-patterns, DRY violations, structure, async defects |
 | security-analyst | opus | Vulnerability audits: dependency advisories, unsafe code, secrets, injection, crypto misuse, post-quantum readiness, auth, supply chain |
 

@@ -1,8 +1,8 @@
 ---
 name: continuous-improvement
-description: "Orchestrate a continuous improvement cycle: spawn live-tester for live testing, researcher for dependency monitoring and research, arch-analyst for code quality and architecture review, security-analyst for vulnerability scanning, and performance-engineer for a performance audit. Read-only; aggregates findings into a cycle journal. Runs as an agent team when CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1, otherwise (including headless `claude -p`, /loop, /schedule) as background subagents."
-when_to_use: "'run a CI cycle', 'continuous improvement', 'live-test the latest changes', 'monitor dependencies', 'audit architecture and security', 'audit performance', 'what should we improve next'."
-argument-hint: "[testing|research|dependencies|parity|arch|security|perf|full]"
+description: "Orchestrate a continuous improvement cycle: spawn live-tester for live testing, researcher for dependency monitoring, new dependency APIs, language and toolchain version support, and research, arch-analyst for code quality and architecture review, security-analyst for vulnerability scanning, and performance-engineer for a performance audit. Read-only; aggregates findings into a cycle journal. Runs as an agent team when CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1, otherwise (including headless `claude -p`, /loop, /schedule) as background subagents."
+when_to_use: "'run a CI cycle', 'continuous improvement', 'live-test the latest changes', 'monitor dependencies', 'which Python/Node/Rust versions should we support', 'can we raise the MSRV', 'audit architecture and security', 'audit performance', 'what should we improve next'."
+argument-hint: "[testing|research|dependencies|environment|parity|arch|security|perf|full]"
 allowed-tools: Bash(printenv *), Bash(ls *), Bash(test *), Bash(echo *), Bash(grep *), Bash(sort *), Bash(tail *), Bash(dirname *), Bash(git rev-parse *), Bash(git fetch *), Bash(git symbolic-ref *), Bash(git branch *), Bash(git merge --ff-only *), Bash(git log *), Bash(git blame *), Bash(gh pr list *), Bash(gh pr view *), Bash(gh issue list *), Bash(gh issue create *), Bash(gh issue edit *), Bash(gh label create *)
 ---
 
@@ -11,7 +11,7 @@ allowed-tools: Bash(printenv *), Bash(ls *), Bash(test *), Bash(echo *), Bash(gr
 Run a continuous improvement cycle for the current Rust, TypeScript, Python, Go, Luau/Lua, or Lean 4 project by coordinating specialized agents:
 
 - **`live-tester`** — syncs with remote, executes the project binary live, detects anomalies and regressions, tracks coverage, files bug issues
-- **`researcher`** — monitors dependency health, researches new techniques, tracks competitive parity, files research and dependency issues
+- **`researcher`** — monitors dependency health, looks for new dependency APIs the code could use, surveys end-of-life and new versions of languages, runtimes, toolchains, and tooling, researches new techniques, tracks competitive parity, files research and dependency issues
 - **`arch-analyst`** — audits existing codebase for type system anti-patterns, DRY violations, architectural debt, API naming issues, and async concurrency problems; files improvement issues (read-only)
 - **`security-analyst`** — scans existing codebase for vulnerabilities: dependency advisories, unsafe code, exposed secrets, injection and input-validation gaps, crypto misuse, broken auth, panic-based DoS, and supply-chain risk; files security issues (read-only)
 - **`performance-engineer`** — audits the code for work that is slow or grows faster than its input, backed by measurements; reports findings, the orchestrator files them (read-only)
@@ -21,8 +21,9 @@ Run a continuous improvement cycle for the current Rust, TypeScript, Python, Go,
 | Focus value | Agents spawned |
 |-------------|----------------|
 | `testing` | live-tester only |
-| `dependencies` | researcher only (deps phase) |
-| `research` | researcher only (research phase) |
+| `dependencies` | researcher only (deps phase and new dependency APIs) |
+| `environment` | researcher only (environment survey: end-of-life and new versions, floor raises) |
+| `research` | researcher only (dependency capabilities and research phases) |
 | `parity` | researcher only (parity phase) |
 | `arch` | arch-analyst only (type-system, modularity, testability, readability, dry, async) |
 | `security` | security-analyst only (dependencies, unsafe, secrets, input, crypto, auth, panics, supply-chain) |
@@ -91,7 +92,7 @@ Before spawning, sync and decide the cycle mode:
 | `live-tester` | Tests the stalest `Untested`/`Partial` rows and `Tested` rows whose dependencies moved |
 | `arch-analyst`, `security-analyst` | Audit the modules least recently covered, found in the `Modules audited` lines of prior `journal/ci-*.md` entries for that role |
 | `performance-engineer` | `perf` focus: audits the operations and modules least recently covered, found the same way. `full` focus: not spawned; note it in the journal |
-| `researcher` | Delta check only |
+| `researcher` | Delta check only: new advisories, releases, and end-of-life dates since the last check |
 
 A re-verification with zero findings is a valid cycle outcome.
 
@@ -117,6 +118,8 @@ engine: <teams|subagents>
 
 - [Testing playbooks](../playbooks/)
 - [Competitive parity](../playbooks/competitive-parity.md)
+- [Environment](../playbooks/environment.md)
+- [Dependency APIs](../playbooks/dependency-apis.md)
 - [Regression scenarios](../regressions.md)
 
 ### Findings
@@ -156,7 +159,7 @@ Create tasks upfront based on focus:
 | Task | Owner | Condition |
 |------|-------|-----------|
 | `live-testing` | live-tester | focus is `testing` or `full` |
-| `research` | researcher | focus is `research`, `dependencies`, `parity`, or `full` |
+| `research` | researcher | focus is `research`, `dependencies`, `environment`, `parity`, or `full` |
 | `architecture` | arch-analyst | focus is `arch` or `full` |
 | `security` | security-analyst | focus is `security` or `full` |
 | `performance` | performance-engineer | focus is `perf`, or `full` with a changed HEAD |
@@ -181,7 +184,7 @@ Spawn all applicable agents except performance-engineer in a **single message** 
 | Agent | Spawn when |
 |-------|------------|
 | live-tester | focus is `testing` or `full` |
-| researcher | focus is `research`, `dependencies`, `parity`, or `full` |
+| researcher | focus is `research`, `dependencies`, `environment`, `parity`, or `full` |
 | arch-analyst | focus is `arch` or `full` |
 | security-analyst | focus is `security` or `full` |
 | performance-engineer | focus is `perf`, or `full` with a changed HEAD — in Step 2, not here |
@@ -216,8 +219,8 @@ Agent({
   prompt: "{template}
 
 Run the research-protocol skill for this project.
-Focus: <research | dependencies | parity | full — pick based on $ARGUMENTS>.
-<When focus is `full`: security advisories (RUSTSEC, GHSA, CVE) belong to security-analyst; do not scan or file them, and skip the CVE sweep. Keep version-drift and release monitoring.>
+Focus: <research | dependencies | environment | parity | full — pick based on $ARGUMENTS>.
+<When focus is `full`: security advisories (RUSTSEC, GHSA, CVE) belong to security-analyst; do not scan or file them, and skip the CVE sweep. Keep version-drift and release monitoring, the environment survey, and the review of new dependency APIs; an end-of-life runtime or toolchain is yours to file.>
 What changed since the last cycle: `git log --oneline {previous-sha}..{head}`.
 Project-specific rules: <paste .claude/rules/continuous-improvement.md if it exists, else omit>
 Write your handoff with a Research Results section listing all findings and filed issue URLs and spec paths."
@@ -238,6 +241,7 @@ Agent({
 Run a full architecture and code quality audit of this project.
 This is a READ-ONLY analysis pass — do NOT modify source files. Use the `arch-inspect` skill's checklist.
 Explicitly cover DRY, type safety, modern APIs (per the stack profile) and version-policy impact (MSRV, engines/target) every cycle, including unchanged-HEAD cycles; do not report zero findings by default.
+<When focus is `full`: researcher owns version support. Do not file end-of-life floors or findings that need a higher floor; list each API with its `file:line` under Follow-ups, marked `floor raise`.>
 Project-specific rules: <paste .claude/rules/continuous-improvement.md if it exists, else omit>
 Write your handoff with an Architecture Review section listing all findings and filed issue URLs."
 })
@@ -256,6 +260,7 @@ Agent({
 
 Run a full vulnerability and security-hardening audit of this project.
 This is a READ-ONLY analysis pass — do NOT modify source files, manifests, or lockfiles. Use the `security-audit` skill's checklist (run the dependency scanners first, then the code-pattern categories).
+<When focus is `full`: end-of-life runtimes, toolchains, and base images belong to researcher; report the advisories they leave unfixed, do not file the version itself.>
 Project-specific rules: <paste .claude/rules/continuous-improvement.md if it exists, else omit>
 Write your handoff with a Security Review section listing all findings, severities, and filed issue URLs."
 })
@@ -295,7 +300,7 @@ Shut down each agent as soon as it completes, per the `team-lead` protocol (Shut
 
 ## Step 3: Complete Cycle Summary
 
-Aggregate results from the agent handoffs and complete the remaining sections of `{journal-path}`. Number the Findings table once, here, from the rows each handoff lists under `## Findings`; every agent section also ends with a `Modules audited:` line copied from the handoff. Collect the `Follow-ups` of every handoff with `follow_ups` above 0 as well: file each one that carries evidence, following the filing rules of [Issue Management](references/issue-management.md) (duplicate check, `P0`-`P4` and category labels at creation), and record it as a Findings row. For `performance-engineer` this covers every finding: file each with the `performance` label, the measurements, and the preconditions in the body, then put the issue number into the row it already has.
+Aggregate results from the agent handoffs and complete the remaining sections of `{journal-path}`. Number the Findings table once, here, from the rows each handoff lists under `## Findings`; every agent section also ends with a `Modules audited:` line copied from the handoff. Collect the `Follow-ups` of every handoff with `follow_ups` above 0 as well: file each one that carries evidence, following the filing rules of [Issue Management](references/issue-management.md) (duplicate check, `P0`-`P4` and category labels at creation), and record it as a Findings row. A `floor raise` follow-up from arch-analyst goes as a comment into researcher's `environment` issue for that language; when researcher decided `keep`, note it in the journal and file nothing. For `performance-engineer` this covers every finding: file each with the `performance` label, the measurements, and the preconditions in the body, then put the issue number into the row it already has.
 
 ```markdown
 ### Live Testing
@@ -308,6 +313,8 @@ Aggregate results from the agent handoffs and complete the remaining sections of
 ### Research & Monitoring
 
 - Dependency advisories: <count and priority>
+- Environment: <per component: drop / add / raise to X.Y / keep, with issue links>
+- New dependency APIs: <dependencies reviewed, adoptable APIs, issue links>
 - Research issues filed: <links>
 - Parity gaps identified: <count>
 - Modules audited: <list>

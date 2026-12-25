@@ -38,6 +38,23 @@ Post-quantum readiness: the commands in [toolchain.md](toolchain.md#post-quantum
 | Language and runtime evolution | TypeScript release notes, Node.js release schedule (LTS and end-of-life dates), TC39 proposals |
 | Post-quantum support of a runtime or package | Node.js `crypto`, `webcrypto`, and `tls` docs (history tables) and changelogs, the OpenSSL version per release in `https://nodejs.org/dist/index.json`, the package's changelog and upstream tracking issue |
 
+## Environment Survey
+
+- **Declared in**: `engines` and `packageManager` in `package.json`, `.nvmrc`, `.node-version`, `.bun-version`, `deno.json`, `target`/`lib` in `tsconfig*.json`, `@types/node` (its major follows the Node floor), `browserslist`, the CI Node matrix, `node:*`, `oven/bun`, and `denoland/deno` images, the runtime setting of the hosting platform.
+- **Sources**: Node.js `schedule.json` and `dist/index.json` (below); GitHub releases of `oven-sh/bun` and `denoland/deno`; `npm view typescript dist-tags`; `endoflife.date` for pnpm and Deno.
+- **Support windows**: up to Node 26 only even majors become LTS; from Node 27 there is one major a year and every one becomes LTS — the `lts` field in the schedule decides. Bun and Deno fix their newest release only, so a pin far behind is a finding. Definitely Typed tests its types on TypeScript versions less than two years old.
+- **Floor policy**: applications deploy the newest Active LTS and pin that one version. Published packages support every LTS line that is not end of life; `engines.node` starts at the oldest of them. Raising `engines.node`, the module target, or the minimum TypeScript version of a published package is a breaking change.
+- **What a raise unlocks**: packages replaced by the runtime (the reverse list below, the `module-replacements` dataset), ESM-only dependency majors where `require(esm)` works, a higher `target`/`lib` with fewer helpers and polyfills, built-in type stripping instead of a loader. In a scratch clone, set the new `target`/`lib` and `@types/node` and run the type check.
+- **Tooling**: the package manager major, TypeScript major, eslint or biome, the test runner, the bundler.
+
+```bash
+rg -n '"(engines|packageManager|node|typescript|@types/node)"' -g 'package.json' -g '!node_modules'
+curl -s https://raw.githubusercontent.com/nodejs/Release/main/schedule.json | jq -c --arg d "$(date +%F)" 'to_entries[] | select(.value.end > $d) | {line: .key} + .value'
+curl -s https://nodejs.org/dist/index.json | jq -r '[.[] | select(.lts)][0].version'            # newest LTS release
+npm view <pkg> engines.node                                                                      # floor of the newest release of a dependency
+npx -y -p node@<major> node --version                                                            # one command under another Node.js, nothing installed globally
+```
+
 ## Package Health Signals
 
 - Last publish date, commit activity, maintainer count (bus factor), issue and PR response time
@@ -59,12 +76,13 @@ Post-quantum readiness: the commands in [toolchain.md](toolchain.md#post-quantum
 | Token, signature, or certificate package with classical algorithms only (`jsonwebtoken`, `node-forge`, `elliptic`, `tweetnacl`) | `pqc` issue (P2) |
 | Advisory only in a dev dependency not reachable at runtime | Next PR (P2) |
 | `deprecated` notice on a direct dependency | Next PR or backlog (P2/P3), with the suggested successor |
-| Node.js version in `engines` reaching end-of-life | Backlog research issue (P3) |
 | Duplicate major versions of a heavy package in the tree | Backlog (P3/P4) |
 
 Semver notes: for `0.x` packages a minor bump is breaking; `@types/*` versions track the library's major.minor, not semver of the types, so a "patch" can break compilation; `^` ranges let the lockfile drift — compare locked versions, not declared ranges.
 
 ## Dependency Functionality Coverage — TypeScript Examples
+
+**New API sources**: the changelog, and the declaration files, which are the API: `npm diff --diff=<pkg>@<old> --diff=<pkg>@<new> --diff-name-only`, then the same command with the path of a `.d.ts` file instead of the last flag. `@deprecated` tags on called symbols come from typescript-eslint `no-deprecated` or the language server.
 
 - Schema validators (zod, valibot, arktype): inferred types replacing hand-written duplicates, transforms and refinements replacing manual post-validation
 - `fetch` / undici: `AbortSignal.timeout()` and `AbortSignal.any()` replacing hand-rolled timeout wrappers

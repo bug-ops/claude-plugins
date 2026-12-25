@@ -1,6 +1,6 @@
 # dev-agents
 
-[![Version](https://img.shields.io/badge/version-4.3.0-blue)](https://github.com/bug-ops/claude-plugins)
+[![Version](https://img.shields.io/badge/version-4.4.0-blue)](https://github.com/bug-ops/claude-plugins)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Stacks](https://img.shields.io/badge/stacks-Rust%20%7C%20TypeScript%20%7C%20Python%20%7C%20Go%20%7C%20Luau%20%7C%20Lean-orange)](#stack-profiles)
 
@@ -24,7 +24,7 @@ Formerly `rust-agents` (1.x) — see [Migrating from rust-agents 1.x](#migrating
   - **continuous-improvement** — Orchestrator: spawns live-tester, researcher, arch-analyst, and security-analyst by focus, produces a consolidated cycle summary; `full` ends with a performance-engineer audit, and the `perf` focus runs it alone
   - **live-testing** — Live execution of the built artifact, anomaly detection, coverage tracking, cross-interface testing, bug filing
   - **rex-terminal** — Real-terminal driver loaded automatically by live-tester and debugger (not user-invocable): runs TUI and full-screen apps, REPLs, prompts, interactive debuggers, and long-running servers with a fixed size, keys, and screen capture; uses Rex when installed, falls back to tmux, then to batch runs
-  - **research-protocol** — Dependency monitoring, research & innovation, competitive parity, research issue filing
+  - **research-protocol** — Dependency monitoring, new dependency APIs, language and toolchain version support, research & innovation, competitive parity, research issue filing
   - **arch-inspect** — Architecture and code-quality audit protocol: type safety, modularity, testability, readability, DRY, async concurrency
   - **security-audit** — Vulnerability audit protocol: dependency advisories, unsafe and escape-hatch code, secrets, injection, crypto and post-quantum readiness, auth, crash-DoS, supply chain
   - **lean-verify** — Opt-in Lean 4 formal verification (experimental, not user-invocable): executable model as a differential-testing oracle, human-approved theorem statements traced to spec requirements, and a mechanical proof gate; loaded only when the repository has `formal/trace.yaml` (see [Formal verification](#formal-verification-experimental))
@@ -221,17 +221,19 @@ Read-only live testing specialist:
 > live-tester never modifies source code — it only files GitHub issues and updates `.local/testing/`. All fixes happen in separate `/dev-agents:team-develop` sessions.
 
 ### researcher
-**Model**: sonnet | **Specialization**: Dependency monitoring, research & innovation, competitive parity
+**Model**: sonnet | **Specialization**: Dependency monitoring, version support of languages and toolchains, research & innovation, competitive parity
 
 Read-only research and monitoring specialist:
 - Monitors dependency health (`cargo outdated`, `cargo deny check advisories`; `<pm> outdated`, `npm audit`; `uv tree --outdated`, `osv-scanner`; `go list -m -u all`; `lake update` diffs of `lake-manifest.json`, Reservoir)
+- Surveys languages, runtimes, toolchains, base images, and tooling: which versions reached end of life, which new ones to support, and what a higher floor (MSRV, `engines`, `requires-python`, the `go` directive, `lean-toolchain`) would unlock in this code
+- Reviews dependency releases for new APIs and matches them to the places in the code that could use them
 - Researches new architectural patterns, packages, and ecosystem evolution
 - Inventories cryptographic dependencies, classifies their post-quantum support, and files one `pqc` issue per gap
 - Tracks competitive parity against reference projects
 - Spawns `sdd-orchestrator` agent to produce specs for significant findings before filing issues
 - Files research and dependency GitHub issues with P0–P4 priority labels
 
-**Use when**: Auditing dependencies, researching new techniques, running a competitive parity scan.
+**Use when**: Auditing dependencies, deciding which language and runtime versions to support, researching new techniques, running a competitive parity scan.
 
 > [!IMPORTANT]
 > researcher never modifies source code or manifests — it only files GitHub issues and updates `.local/specs/`. Implementation happens in separate sessions.
@@ -514,13 +516,14 @@ GitHub issue mechanics shared by every agent and skill that files or manages iss
 
 Orchestrate a full CI cycle by spawning `live-tester`, `researcher`, `arch-analyst`, and `security-analyst` as a named agent team, tracking tasks, and producing a consolidated summary. In `full`, `performance-engineer` audits last, alone; the `perf` focus runs only that audit.
 
-**Usage**: `/dev-agents:continuous-improvement [testing|research|dependencies|parity|arch|security|perf|full]`
+**Usage**: `/dev-agents:continuous-improvement [testing|research|dependencies|environment|parity|arch|security|perf|full]`
 
 | Focus | Agents spawned |
 |-------|----------------|
 | `testing` | live-tester only |
-| `dependencies` | researcher (deps phase) |
-| `research` | researcher (research phase) |
+| `dependencies` | researcher (deps phase and new dependency APIs) |
+| `environment` | researcher (end-of-life and new language, runtime, and tool versions; floor raises) |
+| `research` | researcher (dependency capabilities and research phases) |
 | `parity` | researcher (parity phase) |
 | `arch` | arch-analyst only (type-system, modularity, testability, readability, dry, async) |
 | `security` | security-analyst only (dependencies, unsafe, secrets, input, crypto, auth, panics, supply-chain) |
@@ -563,7 +566,7 @@ Since Claude Code 2.1.325, `/loop` and scheduled tasks ask before each run of a 
 ```
 
 > [!NOTE]
-> If the project has `.claude/rules/continuous-improvement.md`, its contents are passed to every agent as project-specific overrides (test configs, subsystems, reference projects, etc.).
+> If the project has `.claude/rules/continuous-improvement.md`, its contents are passed to every agent as project-specific overrides (test configs, subsystems, version support policy, reference projects, etc.).
 
 > [!TIP]
 > Specs created during CI cycles travel in the issue body (`## Specification`), so a fix session on any machine has them; `/dev-agents:solve-issue` passes that spec to the architect. The `.local/specs/` copy is a local draft only (`.local/` is gitignored).

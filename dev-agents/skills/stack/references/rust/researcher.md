@@ -30,6 +30,21 @@ Post-quantum readiness: the two `cargo tree` commands in [toolchain.md](toolchai
 | Language and toolchain evolution | Rust release notes and the Rust blog, `rust-modern-apis` skill for APIs already summarized |
 | Post-quantum support of a crate | Its changelog and feature list on docs.rs for the locked version, its upstream tracking issue, the Rust Foundation post-quantum overview (rustfoundation.org) |
 
+## Environment Survey
+
+- **Declared in**: `rust-version` and `edition` in `Cargo.toml` (`[workspace.package]`), `rust-toolchain.toml`, the MSRV job and `dtolnay/rust-toolchain` steps in CI, `rust:*` images, `msrv` in `clippy.toml` (overrides `rust-version` for clippy).
+- **Sources**: `https://static.rust-lang.org/dist/channel-rust-stable.toml` (`[pkg.rust]` version), the release notes, the Rust blog. Only the newest stable release gets fixes, about every six weeks, so the shipped binary is built with current stable; the MSRV has no end-of-life date.
+- **Floor policy (MSRV)**: unlike other profiles, age alone is no reason to raise it. Raise it for a named gain, to the lowest release that delivers it. Applications and unpublished crates can follow stable freely; for a published crate it is a breaking change by this plugin's rule. A new edition is part of the survey: `cargo fix --edition` in a scratch clone shows its cost.
+- **What a raise unlocks**: the version gate and trigger table in [rust-modern-apis](../../../rust-modern-apis/SKILL.md) (read it for this step), and in a scratch clone with a higher `rust-version`, `cargo clippy --workspace --all-targets`: lints gated by the MSRV start to fire on the code they would simplify. Dependencies: the `rust_version` of each newer release limits updates.
+- **Tooling**: nightly date pins for rustfmt, `cargo-nextest`, `cargo-deny`, `cargo-llvm-cov`, and other pinned `cargo install` or `taiki-e/install-action` versions.
+
+```bash
+rg -n 'rust-version|^edition|^channel|^msrv' -g 'Cargo.toml' -g 'rust-toolchain*' -g '*clippy.toml'
+curl -s https://static.rust-lang.org/dist/channel-rust-stable.toml | grep -A1 '^\[pkg.rust\]'
+curl -s 'https://crates.io/api/v1/crates/<name>/versions?per_page=5' | jq -c '.versions[] | {num, rust_version}'
+docker run --rm -v "$PWD":/w -w /w rust:<X.Y> cargo check --workspace --all-targets      # trial run, in a scratch clone
+```
+
 ## Package Health Signals
 
 - Last release date and commit activity; issue and PR response time; number of maintainers (bus factor)
@@ -54,6 +69,8 @@ Semver note: for `0.x` crates a minor bump (`0.4` → `0.5`) is breaking; treat 
 
 ## Dependency Functionality Coverage — Rust Examples
 
+**New API sources**: the crate's changelog; the item lists of both versions on docs.rs (`https://docs.rs/<name>/<version>/<lib_name>/all.html`), which show added types and functions but not methods; new entries under `[features]`. `cargo check` prints the `deprecated` warnings for calls the locked version already discourages.
+
 - `serde`: borrowed zero-copy deserialization (`#[serde(borrow)]`), `#[serde(deny_unknown_fields)]` for strict config parsing
 - `tokio` / `tokio-util`: `CancellationToken`, `tokio::time::timeout`, `JoinSet` replacing hand-rolled task bookkeeping
 - `tracing`: `#[instrument]` spans and structured fields replacing ad-hoc log strings
@@ -70,7 +87,6 @@ Semver note: for `0.x` crates a minor bump (`0.4` → `0.5`) is breaking; treat 
 - Compile-time guarantees: typestate, sealed traits, const generics, GATs
 - Async ecosystem shifts (runtime features, `async fn` in traits, structured concurrency crates)
 - Deprecated or archived crates in the tree and their maintained successors (e.g. `serde_yaml` → `serde_norway`)
-- New stable language and std features after the MSRV; edition changes
 
 ## Reference Projects
 

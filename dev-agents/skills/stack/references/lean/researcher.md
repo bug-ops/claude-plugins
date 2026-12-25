@@ -40,6 +40,23 @@ Pins made for an old soundness bug or a broken release (a dependency held at an 
 | Ecosystem and tooling | `leanprover` (Lean, Lake, elan, doc-gen4, lean-action, Reservoir) and `leanprover-community` (Mathlib, Batteries, Aesop, Plausible, ProofWidgets, axiom-audit, docgen-action) GitHub organizations; the Lean FRO roadmap posts |
 | Post-quantum support of an FFI dependency | the C library's release notes (OpenSSL 3.5+ for ML-KEM, ML-DSA, SLH-DSA) and the binding's changelog |
 
+## Environment Survey
+
+- **Declared in**: `lean-toolchain` of the root and of every nested package, the `rev` of each dependency in the lakefile and `lake-manifest.json`, `lean-action` or elan steps in CI, the elan version in images.
+- **Sources**: the `leanprover/lean4` releases and release notes, and Reservoir for the toolchain of each package tag (commands above).
+- **Support windows**: none. Only the newest release gets fixes, and there is one about every month, so distance from it is the measure: the triggers below set the priority.
+- **Floor policy (toolchain pin)**: a package builds with exactly one release, so "drop" and "add" are one move of the pin. The target is the newest stable release for which every dependency has a tag; in Mathlib mode that is Mathlib's tag. A library announces the bump in its own release, because consumers move with it.
+- **What a move unlocks**: declarations that moved from Batteries or Mathlib into core and `Std`, new tactics that shorten proofs (`grind`, `omega`, and `bv_decide` improvements), Lake features, and faster elaboration. Name the theorems or modules that gain.
+- **Cost**: count deprecation warnings at the current pin (`lake build` prints them; each one is a rename that a later release turns into an error), then try the target in a scratch clone and record how many modules fail.
+- **Tooling**: elan, `lean-action`, doc-gen4, and the linters come with the toolchain or follow its tags.
+
+```bash
+find . -name lean-toolchain -not -path '*/.lake/*' -exec grep -H . {} +
+git ls-remote --tags https://github.com/leanprover/lean4 'v4.*' | sed 's#.*refs/tags/##' | grep -v -e rc -e '\^' | sort -V | tail -3
+# in a scratch clone: elan downloads the release next to the installed ones and leaves the default alone
+echo 'leanprover/lean4:v4.NN.P' > lean-toolchain && lake update && lake build
+```
+
 ## Package Health Signals
 
 - The newest tag's toolchain versus the current Lean release: a package that stopped tagging new toolchains blocks every upgrade of the project
@@ -68,6 +85,8 @@ Pins made for an old soundness bug or a broken release (a dependency held at an 
 Version notes: Lean has no semver promise across minor releases — `v4.N` to `v4.N+1` can rename lemmas, change `simp` sets, and change elaboration, so every toolchain bump is a code change that needs a build and usually proof repairs. Ecosystem tags name the toolchain they build with, not an API version; `version` in a lakefile is often left at `0.1.0` or `0.0.0`. RC tags (`v4.N.0-rcK`) are for testing: recommend moving to them only for projects that track Mathlib `master`. Compare the `rev` in `lake-manifest.json`, not what a developer has checked out in `.lake/packages`.
 
 ## Dependency Functionality Coverage — Lean Examples
+
+**New API sources**: the release notes, and the package's commits between the two tags (`git log --oneline <old>..<new>` in a scratch clone, or the GitHub comparison), read for new `theorem`, `def`, and tactic declarations. `@[deprecated]` warnings from `lake build` name the replacement for each old name.
 
 - `Std` replacing small packages: `Std.HashMap`/`Std.HashSet`/`Std.TreeMap`, `Std.Time`, `Std.Internal.Parsec`, `Std.Http`, `Std.Net`, `Std.Async`, `Std.Sync.Mutex`
 - Core tactics replacing tactic packages for simple goals: `omega` for linear arithmetic, `grind` (where the pinned release has it), `bv_decide` for bit-vector goals (kernel-checked), `decide` for small closed propositions
