@@ -34,7 +34,9 @@ Prefer the project's task runner (`Makefile`, `justfile`, `Taskfile.yml`, `magef
 | Public API breakage | `gorelease -base=<last-release-version>` (`golang.org/x/exp/cmd/gorelease`; the bare version such as `v1.4.0`, not a prefixed tag); `apidiff` on two export files for a single package |
 | Binary contents | `go version -m <binary>` (module versions, build settings, `GODEBUG` defaults) |
 
-**Full check suite** (run before handing off code; must match CI): format check, `go vet`, lint, tests with `-race`, `go mod tidy -diff`, the build for every target CI covers. When the CI workflow passes other tags, `GOFLAGS`, `GOEXPERIMENT`, or env vars, use those exactly.
+**Quick check set** (while editing): `go vet ./<pkg>/...`, `golangci-lint run ./<pkg>/...`, and `go test ./<pkg>/...`, narrowed with `-run '<name>'` while one test is in focus. Leave `-race` to the full suite unless the change is concurrent.
+
+**Full check suite** (once, on the final code before handoff; must match CI): format check, `go vet`, lint, tests with `-race`, `go mod tidy -diff`, the build for every target CI covers. When the CI workflow passes other tags, `GOFLAGS`, `GOEXPERIMENT`, or env vars, use those exactly.
 
 ## Documentation Conventions
 

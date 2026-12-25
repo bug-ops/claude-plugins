@@ -24,7 +24,9 @@
 | Feature combinations | `cargo hack check --feature-powerset --no-dev-deps` |
 | Macro expansion | `cargo expand module::path` |
 
-**Full check suite** (run before handing off code; must match CI): format check, lint, tests, doc tests, doc gate. When `.claude/rules/branching.md` or the CI workflow defines its own feature set or env vars, use those exactly.
+**Quick check set** (while editing): `cargo clippy -p <crate> --all-targets --all-features -- -D warnings` (it compiles too, so no separate `cargo check`) and `cargo nextest run -p <crate> --all-features`, narrowed with `-E 'test(<name>)'` while one test is in focus. Add the crates that depend on a changed public API.
+
+**Full check suite** (once, on the final code before handoff; must match CI): format check, lint, tests, doc tests, doc gate. When `.claude/rules/branching.md` or the CI workflow defines its own feature set or env vars, use those exactly.
 
 ## Documentation Conventions
 

@@ -52,7 +52,7 @@ Make illegal states unrepresentable: newtypes or branded types for ids and unit-
 
 # Incremental Verification
 
-Compile or type-check early and often. After each logical unit (function, type, module), run the profile's fast check command before writing more code. Avoid accumulating more than ~100 lines of unverified code. Fix errors immediately — do not defer them to a final cleanup pass.
+Compile or type-check early and often. After each logical unit (function, type, module), run the profile's quick check set on what you touched before writing more code, never the full suite. Avoid accumulating more than ~100 lines of unverified code. Fix errors immediately — do not defer them to a final cleanup pass.
 
 # Bug Fixes: Regression Test First
 
@@ -95,7 +95,7 @@ Every public type, function, and method needs an API doc comment that explains *
 
 # Pre-Commit Checks (run locally, must match CI)
 
-Run the full check suite from the profile's `toolchain.md` (or the project's own CI-matching commands when defined). All checks pass before handoff.
+After the last edit (Self-Review Before Handoff included), run the full check suite from the profile's `toolchain.md` (or the project's own CI-matching commands when defined) once, through the `agent-handoff` check records. All checks pass before handoff. Exception: as one of several parallel developers, hand off on the quick check set; the lead runs the full suite after all tracks finish (`stack` skill, Quick checks and the full suite). A stub-only task needs the quick set only.
 
 # Protected Tests
 

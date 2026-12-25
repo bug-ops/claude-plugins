@@ -8,7 +8,7 @@ The `dependency` chain of `team-develop`. The lead reads this file after Step 0 
 |---|---|---|
 | update | developer | Apply bump in the manifest (`Cargo.toml`, `package.json`, `pyproject.toml`, `go.mod`, `wally.toml`, `pesde.toml`, `*.rockspec`, `lakefile.toml`/`lakefile.lean`), regenerate the lockfile (`lake update <name>` rewrites `lake-manifest.json`), resolve compile and type errors |
 | audit | security | Dependency audit from the stack profile (`cargo deny check` / `cargo audit`, `npm audit` / `pnpm audit`, `govulncheck ./...`, the manual review for ecosystems without an advisory database such as Luau and Lean): new advisories (RUSTSEC, GHSA, GO), yanked, retracted, or deprecated packages, and the post-quantum check from `toolchain.md` when the bump touches a cryptographic dependency |
-| validate-tests | tester | Run full workspace test suite, integration tests, doctests |
+| validate-tests | tester | Full workspace test suite, integration tests, and doctests pass on this code (check records); report gaps the bump exposes |
 | validate-critique | impl-critic | **Adversarial critique of API-breakage adapters: incorrect migration, behavior drift, missed edge cases (MANDATORY)** |
 | review | reviewer | Review diff of the manifest and lockfile, any API breakage adapters |
 | fix-issues | developer | Conditional |

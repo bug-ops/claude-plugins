@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] - 2026-12-25
+
+### Added
+
+- `agent-handoff`: check records — `check-run.sh` stores each check with the git tree id, and later agents reuse a pass on unchanged code; handoffs carry a `Checks:` line.
+- `team-develop`: Baseline Checks step — one full-suite run before validation, after each fix round, and before the commit.
+- `stack`: quick check set in every profile for use while editing.
+
+### Changed
+
+- `developer`: runs the quick check set while editing and the full suite once before handoff; parallel developers leave the full suite to the lead.
+- `code-reviewer`, `testing-engineer`: reuse recorded check results instead of repeating the suite.
+
 ## [4.4.0] - 2026-12-25
 
 ### Added

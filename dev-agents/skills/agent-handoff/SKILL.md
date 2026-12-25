@@ -41,6 +41,7 @@ follow_ups: {number of Follow-ups entries, 0 when none}
 
 ## Context
 Stack: {profiles and reference files read, per the stack skill — e.g. `rust (toolchain, developer)`; omit for agents that do not load stack}
+Checks: {`tree <id>` and the checks that passed on it, from `check-run.sh --status`; name each check you did not run; omit when your task has no checks}
 {<=2 sentences: constraints or decisions a later agent cannot get from the parent chain. Do NOT restate the task or parent summaries.}
 
 ## Output
@@ -71,6 +72,23 @@ status: {status} · verdict: {verdict, or omit} · follow_ups: {n}
 ~~~
 
 In an orchestrated run (your prompt has a `Handoff dir:` line), the plugin's `SubagentStop` hook sends you back once when you stop before writing any handoff file.
+
+## Check Records
+
+A check that passed is not run again while the code stays the same. Run every check of the profile's full check suite and its dependency audit through the script, one check per call, with the command exactly as `toolchain.md` or the project states it (its environment variables inside the quotes, no `cd`, no `| tail`):
+
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/check-run.sh" {dir} '<command>'
+```
+
+It records command, exit status, and git tree id in `{dir}/checks.jsonl`, writes the full output to a log it names, and prints the end of it. When any agent of the run already passed the same command on the same code, it prints `REUSED` and returns at once: that counts as your own run. A commit does not change the tree id; any edit does, new files included.
+
+- **See first**: `check-run.sh --status {dir}` lists the checks recorded for the current code.
+- **Markdown edits**: add `--ignore '*.md'` when only Markdown changed since the pass and the command does not read it. Formatters that cover Markdown, doc tests of a README, and code that embeds Markdown (`include_str!`) do read it.
+- **`--force`** repeats a passed check. Use it only with a stated reason, such as a suspected flaky test or a changed tool or environment.
+- **Trust the ledger, not prose**: a claim in a handoff that checks passed, without a record for the current tree, is not a pass. Never write `checks.jsonl` by hand.
+- **Long checks**: a command that can exceed the Bash timeout runs with `run_in_background`; a killed run leaves no record.
+- Quick checks while you edit, single-test runs, reproducers, coverage, mutation, and benchmarks run directly, without the script. When the script cannot run, run the command directly and say so on the `Checks:` line.
 
 ## In an Agent Team
 

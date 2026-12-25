@@ -41,7 +41,9 @@ Prefer the project's scripts (`justfile`, `Makefile`, `lake run <script>` for `l
 | Dependency audit | N/A as a command: Lean packages have no advisory database. The audit is a review of `lake-manifest.json` diffs and of the code the build runs — procedure in `security.md` **Advisory audit** |
 | Format | None: Lean has no standard formatter. Follow the surrounding style; Mathlib mode adds the `linter.style.*` linters |
 
-**Full check suite** (run before handing off code; must match CI): `lake build --wfail`, `lake test` when a driver exists, `lake lint` when a driver or `builtinLint` exists, `lake shake` on a module-system package, and the axiom audit of the public theorems. In Mathlib mode run `lake exe cache get` first. When the CI workflow (usually `leanprover/lean-action`) passes other arguments or enables `lake-check`, `leanchecker`, or `axiom-audit`, run the same.
+**Quick check set** (while editing): `lake lean <file>` for the file in work, then `lake build <Module>` for the touched modules and those that import them.
+
+**Full check suite** (once, on the final code before handoff; must match CI): `lake build --wfail`, `lake test` when a driver exists, `lake lint` when a driver or `builtinLint` exists, `lake shake` on a module-system package, and the axiom audit of the public theorems. In Mathlib mode run `lake exe cache get` first. When the CI workflow (usually `leanprover/lean-action`) passes other arguments or enables `lake-check`, `leanchecker`, or `axiom-audit`, run the same.
 
 ## Documentation Conventions
 
